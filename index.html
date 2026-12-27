@@ -29,6 +29,10 @@ input{font-family:inherit}
 .grid.two{grid-template-columns:repeat(2,1fr)}
 .card{background:#143a5c;border:2.5px solid transparent;border-radius:12px;padding:5px 3px 5px;font-size:11.5px;font-weight:800;line-height:1.2;text-align:center;touch-action:pan-y;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
 .card img.thumb{width:100%;max-width:120px;height:52px;object-fit:contain;display:block}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 5px}.tab{background:#143a5c;border:2px solid transparent;border-radius:9px;padding:4px 7px;font-size:10.5px;font-weight:800;color:#fff;cursor:pointer;touch-action:manipulation}.tab.on{border-color:#ffd23f;background:#1d5580}
+.grid.maps{grid-template-columns:repeat(5,1fr)}.grid.maps .card{min-height:40px;font-size:10px}
+.extcam{position:absolute;right:8px;z-index:6;pointer-events:none;border:3px solid #6b7480;border-radius:6px;background:rgba(0,0,0,0.25);display:none}.extcam button{position:absolute;right:4px;bottom:4px;pointer-events:auto;background:#1f4a5a;color:#fff;border:1.5px solid #4fd8ff;border-radius:6px;font:bold 10px sans-serif;padding:3px 6px;touch-action:manipulation}
+.extcam span{position:absolute;left:4px;top:2px;font:bold 10px sans-serif;color:#9fffd0;text-shadow:0 0 3px #000}
 .card .em{font-size:22px;line-height:1.1}
 .card .en{font-size:9.5px;opacity:.8;font-weight:700}
 .card.on{border-color:#ffd23f;background:#1d5580;box-shadow:0 0 10px #ffd23f66}
@@ -121,9 +125,10 @@ canvas.glass{position:absolute;inset:0;width:100%;height:100%;pointer-events:non
 </style>
 </head>
 <body>
+<div class="extcam" id="extcam"><span id="extcamLbl">TAIL CAM</span><button id="extcamBtn">EXT CAM: TAIL</button></div>
 <canvas id="gl"></canvas>
 <div id="hud"></div><button id="pauseBtn" class="hidden">PAUSE</button><div id="flash"></div><div id="tutBox"></div>
-<div id="menu"> <div id="mTop"><h1> <b>Real Crash Craft</b> 3D</h1><div class="sub">Open World Airports · Real Cockpit Flight Sim · Passenger &amp; Combat · 1–4 Players</div></div> <div id="panel"> <div id="mScroll"> <div class="gh">GAME MODE</div> <div class="grid" id="modeGrid"></div> <div class="gh">CHOOSE CRAFT</div> <div class="grid" id="craftGrid"></div> <div class="gh">START STATE</div> <div class="grid two" id="startGrid"></div> <div class="gh">HOW TO FLY</div> <div class="how"> <b>THROTTLE LEVER</b>: drag it up slowly (or press <b>THROT +</b>). It stays where you set it and the engines spool up gradually (<b>N1 %</b>). Release <b>PARK BRK</b> first!<br> <b>FLIGHT STICK</b>: push up/down to pitch, left/right to <b>bank</b> — the craft turns by banking, like a real aircraft. <b>YAW L / YAW R</b> = rudder pedals.<br> <b>TAKEOFF</b>: throttle up, gain speed, pull the stick back gently. <b>LANDING</b>: <b>GEAR DN</b>, <b>FLAPS</b>, slow descent, touch down softly.<br> <b>SAS</b> = stabilizer assist (ON by default). Turn it OFF for raw manual flying.<br> Keyboard: <b>W/S</b> throttle · <b>Arrows</b> stick (pitch/bank) · <b>Q/E</b> yaw · <b>B</b> park brake · <b>G</b> gear · <b>F</b> flaps · <b>X</b> airbrake · <b>Space</b> cannon · <b>M</b> missile · <b>R</b> repair<br> Main goals: <b>deliver passengers</b> and <b>combat</b>. Crashes use real impact physics!
+<div id="menu"> <div id="mTop"><h1> <b>Real Crash Craft</b> 3D</h1><div class="sub">Open World Airports · Real Cockpit Flight Sim · Passenger &amp; Combat · 1–4 Players</div></div> <div id="panel"> <div id="mScroll"> <div class="gh">GAME MODE</div> <div class="grid" id="modeGrid"></div> <div class="gh">MAP</div> <div class="grid maps" id="mapGrid"></div> <div class="gh">CHOOSE CRAFT</div> <div class="tabs" id="catTabs"></div> <div class="grid" id="craftGrid"></div> <div class="gh">START STATE</div> <div class="grid two" id="startGrid"></div> <div class="gh">HOW TO FLY</div> <div class="how"> <b>THROTTLE LEVER</b>: drag it up slowly (or press <b>THROT +</b>). It stays where you set it and the engines spool up gradually (<b>N1 %</b>). Release <b>PARK BRK</b> first!<br> <b>FLIGHT STICK</b>: push up/down to pitch, left/right to <b>bank</b> — the craft turns by banking, like a real aircraft. <b>YAW L / YAW R</b> = rudder pedals.<br> <b>TAKEOFF</b>: throttle up, gain speed, pull the stick back gently. <b>LANDING</b>: <b>GEAR DN</b>, <b>FLAPS</b>, slow descent, touch down softly.<br> <b>SAS</b> = stabilizer assist (ON by default). Turn it OFF for raw manual flying.<br> Keyboard: <b>W/S</b> throttle · <b>Arrows</b> stick (pitch/bank) · <b>Q/E</b> yaw · <b>B</b> park brake · <b>G</b> gear · <b>F</b> flaps · <b>X</b> airbrake · <b>Space</b> cannon · <b>M</b> missile · <b>R</b> repair<br> Main goals: <b>deliver passengers</b> and <b>combat</b>. Crashes use real impact physics!
       </div> </div> <div id="selInfo"></div> <div id="mFoot"> <div class="row"><button class="big pu" id="bTut"> TUTORIAL</button><button class="big gr" id="b1p"> 1P SOLO</button><button class="big" id="b2p" style="background:linear-gradient(180deg,#ff9f2e,#e06a00);box-shadow:0 3px 0 #8a3f00"> 2P SPLIT</button></div> <div class="row"><button class="sm or" id="bMake"> CREATE ROOM (ONLINE 2–4P)</button><button class="sm or" id="bJoin"> JOIN ROOM</button></div> </div> </div>
 </div>
 <div class="ov hidden" id="joinOv"><div class="box"><h2> JOIN ROOM</h2><div class="sub">Enter the 4-letter Room Code</div><input id="codeIn" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><div class="err" id="joinErr"></div><button class="big" id="joinGo">JOIN</button><button class="sm re" id="joinX">CLOSE</button></div></div>
@@ -601,6 +606,97 @@ const rx = (wx) => wx - ORIGIN.x;
 const rz = (wz) => wz - ORIGIN.z;
 
 
+// ===================== 10 SELECTABLE INFINITE WORLD MAP THEMES =====================
+const MAPS = [
+  { id: 'city', en: 'MEGA CITY DAY', sky: 0x8fc8f2, fog: 0xa9d4f2, fogN: 1800, fogF: 6500, ground: 0x5d7a4c, hemi: [0xdff1ff, 0x5a6a4a, 0.95], sun: [0xfff4dc, 1.6], city: 0xffffff, desc: 'Bright blue sky, bustling metropolis' },
+  { id: 'sunset', en: 'GOLDEN SUNSET', sky: 0xf2a35e, fog: 0xf0b27a, fogN: 1400, fogF: 6000, ground: 0x6e6a45, hemi: [0xffd2a0, 0x6a4a3a, 0.9], sun: [0xffa040, 1.8], city: 0xffd9b0, desc: 'Warm amber dusk, glowing runway and city lights' },
+  { id: 'night', en: 'NEON NIGHT', sky: 0x05081a, fog: 0x0a1030, fogN: 900, fogF: 5200, ground: 0x1d2a24, hemi: [0x334477, 0x111122, 0.55], sun: [0x8899cc, 0.5], city: 0x9fb8ff, desc: 'Dark starry night, illuminated skyscrapers, runway strobes' },
+  { id: 'alpine', en: 'ALPINE PEAKS', sky: 0xa9d8f5, fog: 0xd6e9f5, fogN: 2000, fogF: 7500, ground: 0xe8eef2, hemi: [0xffffff, 0xaab8c0, 1.0], sun: [0xffffff, 1.7], city: 0xe6eef5, desc: 'Snowy mountain range around the hub, crisp alpine sky' },
+  { id: 'tropical', en: 'TROPICAL ISLANDS', sky: 0x7fd3f0, fog: 0xb6e6f2, fogN: 1800, fogF: 6800, ground: 0x1fa6b8, hemi: [0xe0fbff, 0x3a8a8a, 1.0], sun: [0xfff8e0, 1.7], city: 0xfff1d0, desc: 'Turquoise ocean surroundings, sandy coasts' },
+  { id: 'desert', en: 'DESERT CANYON', sky: 0x9fd0ee, fog: 0xe8cfa0, fogN: 1600, fogF: 6500, ground: 0xc98a4b, hemi: [0xfff0d0, 0xa06030, 1.0], sun: [0xffe0a0, 1.9], city: 0xe8b88a, desc: 'Red-rock arid mesas and warm golden sun' },
+  { id: 'arctic', en: 'ARCTIC GLACIER', sky: 0x8fb8d8, fog: 0xc8dcea, fogN: 1500, fogF: 6200, ground: 0xdfeef5, hemi: [0xd0fff0, 0x88a0b0, 0.95], sun: [0xe8f4ff, 1.3], city: 0xd8ecf8, desc: 'Ice sheets, aurora-tinted polar sky' },
+  { id: 'storm', en: 'STORM FRONT', sky: 0x3a414c, fog: 0x4a515c, fogN: 700, fogF: 4200, ground: 0x3f4a3a, hemi: [0x8890a0, 0x333830, 0.7], sun: [0xaab0b8, 0.7], city: 0x8a9098, desc: 'Dramatic dark storm clouds, rain streaks, lightning flashes' },
+  { id: 'volcanic', en: 'VOLCANIC ISLE', sky: 0x5a3a4a, fog: 0x7a4a4a, fogN: 1200, fogF: 5600, ground: 0x3a2e2c, hemi: [0xffb090, 0x402020, 0.8], sun: [0xff8050, 1.4], city: 0xc89080, desc: 'Volcanic ridges, moody twilight glow' },
+  { id: 'valley', en: 'GRAND VALLEY', sky: 0x86c5ee, fog: 0xb4dcf0, fogN: 1900, fogF: 7000, ground: 0x3f8a3a, hemi: [0xe8f8ff, 0x3a6a2a, 1.0], sun: [0xfff6dc, 1.7], city: 0xd0e0c0, desc: 'Lush emerald plains and dramatic canyon walls' },
+];
+if (S.map == null) S.map = 0;
+try { const o = JSON.parse(localStorage.getItem('realcraft_s') || 'null'); if (o && o.map >= 0 && o.map < MAPS.length) S.map = o.map; } catch (e) {}
+const _saveS = saveS;
+saveS = function () { try { localStorage.setItem('realcraft_s', JSON.stringify(S)); } catch (e) {} };
+
+const MAPFX = { group: new THREE.Group(), rain: null, stars: null, flash: 0, lights: [] };
+scene.add(MAPFX.group);
+const hemiLight = scene.children.find((o) => o.isHemisphereLight);
+const sunLight = scene.children.find((o) => o.isDirectionalLight);
+
+function clearMapFx() { while (MAPFX.group.children.length) { const c = MAPFX.group.children[0]; MAPFX.group.remove(c); } MAPFX.rain = null; MAPFX.stars = null; MAPFX.lights = []; }
+function applyMap(idx) {
+  const M = MAPS[idx] || MAPS[0]; S.map = MAPS.indexOf(M);
+  scene.background = new THREE.Color(M.sky);
+  scene.fog = new THREE.Fog(M.fog, M.fogN, M.fogF);
+  if (G_.outerGround) G_.outerGround.material.color.set(M.ground);
+  if (hemiLight) { hemiLight.color.set(M.hemi[0]); hemiLight.groundColor.set(M.hemi[1]); hemiLight.intensity = M.hemi[2]; }
+  if (sunLight) { sunLight.color.set(M.sun[0]); sunLight.intensity = M.sun[1]; }
+  if (G_.cityInst) { G_.cityInst.material.color.set(M.city); G_.cityInst.material.emissive = new THREE.Color(M.id === 'night' || M.id === 'sunset' ? 0x443311 : 0x000000); G_.cityInst.material.emissiveIntensity = M.id === 'night' ? 0.6 : 0.25; }
+  clearMapFx();
+  const rng = (a, b) => a + Math.random() * (b - a);
+  const addRing = (make, n, r0, r1) => { for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + rng(-0.1, 0.1), r = rng(r0, r1); const o = make(k); o.position.x += Math.cos(a) * r; o.position.z += Math.sin(a) * r; MAPFX.group.add(o); } };
+  if (M.id === 'alpine' || M.id === 'arctic') {
+    addRing(() => { const h = rng(500, 1400); const m = new THREE.Mesh(new THREE.ConeGeometry(rng(500, 1100), h, 6), new THREE.MeshLambertMaterial({ color: M.id === 'arctic' ? 0xe6f2f8 : 0xdfe8ee })); m.position.y = h / 2 - 8; return m; }, 26, 6500, 11000);
+  }
+  if (M.id === 'desert') {
+    addRing(() => { const h = rng(120, 380); const m = new THREE.Mesh(new THREE.CylinderGeometry(rng(200, 500), rng(350, 700), h, 7), new THREE.MeshLambertMaterial({ color: 0xb5532e })); m.position.y = h / 2 - 8; return m; }, 22, 5500, 10000);
+  }
+  if (M.id === 'valley') {
+    addRing(() => { const h = rng(300, 700); const m = new THREE.Mesh(new THREE.CylinderGeometry(rng(300, 600), rng(500, 900), h, 6), new THREE.MeshLambertMaterial({ color: 0xa0603a })); m.position.y = h / 2 - 8; return m; }, 18, 6000, 10000);
+  }
+  if (M.id === 'volcanic') {
+    addRing((k) => { const h = rng(400, 1100); const m = new THREE.Mesh(new THREE.ConeGeometry(rng(400, 900), h, 7), new THREE.MeshLambertMaterial({ color: 0x2e2422 })); m.position.y = h / 2 - 8; if (k % 3 === 0) { const lava = new THREE.Mesh(new THREE.ConeGeometry(120, 60, 7), new THREE.MeshBasicMaterial({ color: 0xff5a1a })); lava.position.y = h / 2 - 20; m.add(lava); } return m; }, 18, 6000, 10000);
+  }
+  if (M.id === 'tropical') {
+    addRing(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rng(150, 400), rng(250, 600), 6, 12), new THREE.MeshLambertMaterial({ color: 0xead9a0 })); m.position.y = -4; const palm = new THREE.Mesh(new THREE.ConeGeometry(60, 40, 6), new THREE.MeshLambertMaterial({ color: 0x2e8b3a })); palm.position.y = 25; m.add(palm); return m; }, 20, 4500, 9000);
+  }
+  if (M.id === 'night' || M.id === 'arctic') {
+    const n = 900, pos = new Float32Array(n * 3);
+    for (let k = 0; k < n; k++) { const a = Math.random() * Math.PI * 2, e = rng(0.1, 1.4), r = 12000; pos[k * 3] = Math.cos(a) * Math.cos(e) * r; pos[k * 3 + 1] = Math.sin(e) * r; pos[k * 3 + 2] = Math.sin(a) * Math.cos(e) * r; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    MAPFX.stars = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 28, sizeAttenuation: true })); MAPFX.group.add(MAPFX.stars);
+    if (M.id === 'arctic') { const aur = new THREE.Mesh(new THREE.PlaneGeometry(14000, 1800), new THREE.MeshBasicMaterial({ color: 0x40ffb0, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })); aur.position.set(0, 3500, -9000); MAPFX.group.add(aur); }
+  }
+  if (M.id === 'storm') {
+    const n = 2500, pos = new Float32Array(n * 3);
+    for (let k = 0; k < n; k++) { pos[k * 3] = rng(-900, 900); pos[k * 3 + 1] = rng(0, 700); pos[k * 3 + 2] = rng(-900, 900); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    MAPFX.rain = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xaac4dd, transparent: true, opacity: 0.55 }));
+    // convert points to short streaks
+    const p2 = new Float32Array(n * 6);
+    for (let k = 0; k < n; k++) { p2[k * 6] = pos[k * 3]; p2[k * 6 + 1] = pos[k * 3 + 1]; p2[k * 6 + 2] = pos[k * 3 + 2]; p2[k * 6 + 3] = pos[k * 3] + 0.6; p2[k * 6 + 4] = pos[k * 3 + 1] - 7; p2[k * 6 + 5] = pos[k * 3 + 2]; }
+    MAPFX.rain.geometry.setAttribute('position', new THREE.BufferAttribute(p2, 3));
+    MAPFX.group.add(MAPFX.rain);
+    for (let k = 0; k < 14; k++) { const cl = new THREE.Mesh(new THREE.SphereGeometry(rng(300, 700), 8, 6), new THREE.MeshLambertMaterial({ color: 0x3c424c })); cl.scale.y = 0.35; const a = k / 14 * Math.PI * 2; cl.position.set(Math.cos(a) * rng(1500, 5000), rng(1400, 2000), Math.sin(a) * rng(1500, 5000)); MAPFX.group.add(cl); }
+  }
+  if (M.id === 'sunset' || M.id === 'night') {
+    // glowing runway edge lights along BKK runways
+    const lm = new THREE.MeshBasicMaterial({ color: M.id === 'night' ? 0xffffff : 0xffd27a });
+    for (let i = 0; i < 10; i++) for (let z = -1200; z <= 1200; z += 150) for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.SphereGeometry(1.6, 5, 4), lm); l.position.set(RWY_X[i] + s * 24, 1.2, z); MAPFX.group.add(l); }
+  }
+}
+function updateMapFx(dt, px, pz) {
+  MAPFX.group.position.x = -ORIGIN.x; MAPFX.group.position.z = -ORIGIN.z;
+  if (MAPFX.rain) {
+    const arr = MAPFX.rain.geometry.attributes.position.array;
+    for (let k = 0; k < arr.length; k += 6) { arr[k + 1] -= 60 * dt; arr[k + 4] -= 60 * dt; if (arr[k + 1] < 0) { arr[k + 1] += 700; arr[k + 4] += 700; } }
+    MAPFX.rain.geometry.attributes.position.needsUpdate = true;
+    MAPFX.rain.position.set(px, 0, pz);
+    MAPFX.flash -= dt;
+    if (MAPFX.flash < -rngFlash()) { MAPFX.flash = 0.18; }
+    if (hemiLight) hemiLight.intensity = MAPFX.flash > 0 ? 3.0 : 0.7;
+  }
+}
+let _nf = 3;
+function rngFlash() { _nf = 2 + Math.random() * 5; return _nf; }
+
+
 // ===================== CRAFT MODELS (nose points to -Z) =====================
 function mat(color, o) { return new THREE.MeshStandardMaterial(Object.assign({ color, metalness: 0.45, roughness: 0.45 }, o || {})); }
 const dark0 = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.5, roughness: 0.5 });
@@ -754,6 +850,284 @@ function buildEnemy(kind) {
     g.userData.radius = 4.5;
   }
   return g;
+}
+
+
+// ===================== FLEET EXPANSION: 50 AIRCRAFT + ARTICULATED CONTROL SURFACES =====================
+const FLEET_CATS = [
+  { id: 'all', en: 'ALL' },
+  { id: 'airliner', en: 'AIRLINERS' },
+  { id: 'jumbo', en: 'JUMBO & CARGO' },
+  { id: 'private', en: 'PRIVATE & REGIONAL' },
+  { id: 'vtol', en: 'VTOL & RESCUE' },
+  { id: 'fighter', en: 'FIGHTERS' },
+];
+// shape: L fuselage length, R radius, span wing span (half*2), sweep wing sweep, eng engines: 'wing2','wing4','rear2','rear3','tail1','prop2','rotor','fuse'
+const NEW_FLEET = [
+  // airliners (existing b737 counts as one of 20)
+  ['b737max9', 'B737 MAX 9', 'airliner', 24, 2.0, 36, 0.45, 'wing2', 0x1f4fa3, 178, 2.05, 12, 80, 172],
+  ['a320neo', 'A320NEO', 'airliner', 23, 2.0, 36, 0.42, 'wing2', 0x0b6e4f, 165, 2.0, 12.5, 79, 170],
+  ['a321xlr', 'A321XLR', 'airliner', 27, 2.0, 36, 0.42, 'wing2', 0x006d77, 200, 2.15, 12, 80, 176],
+  ['b757', 'B757-200', 'airliner', 29, 1.9, 38, 0.45, 'wing2', 0x8d1b3d, 200, 2.3, 12, 82, 180],
+  ['b767', 'B767-300ER', 'airliner', 33, 2.5, 48, 0.5, 'wing2', 0x274690, 260, 2.7, 11, 82, 200],
+  ['b777', 'B777-300ER', 'airliner', 42, 3.1, 65, 0.52, 'wing2', 0x3a506b, 396, 3.3, 10.5, 84, 230],
+  ['b787', 'B787-9 Dreamliner', 'airliner', 38, 2.9, 60, 0.55, 'wing2', 0x1d6fa5, 290, 2.9, 11, 84, 215],
+  ['a330neo', 'A330-900NEO', 'airliner', 38, 2.8, 64, 0.5, 'wing2', 0x5e548e, 300, 2.9, 10.5, 83, 215],
+  ['a350', 'A350-1000', 'airliner', 42, 3.0, 65, 0.55, 'wing2', 0x264653, 369, 3.1, 10.5, 84, 225],
+  ['concorde', 'Concorde SST', 'airliner', 36, 1.5, 26, 1.15, 'wing4', 0xf8f9fa, 100, 1.9, 20, 120, 120],
+  ['crj900', 'CRJ-900', 'airliner', 22, 1.4, 25, 0.4, 'rear2', 0x457b9d, 90, 1.3, 13, 76, 130],
+  ['e195e2', 'E195-E2', 'airliner', 25, 1.6, 35, 0.4, 'wing2', 0x2a9d8f, 146, 1.6, 13, 78, 150],
+  ['atr72', 'ATR 72-600', 'airliner', 20, 1.4, 27, 0.05, 'prop2', 0xe76f51, 72, 1.1, 9, 48, 120],
+  ['q400', 'Dash 8-Q400', 'airliner', 22, 1.4, 28, 0.05, 'prop2', 0xf4a261, 82, 1.2, 10, 55, 125],
+  ['b717', 'B717-200', 'airliner', 22, 1.7, 28, 0.4, 'rear2', 0x6d597a, 117, 1.5, 12.5, 76, 140],
+  ['md11', 'MD-11 Passenger', 'airliner', 37, 3.0, 52, 0.55, 'rear3', 0x9b2226, 293, 2.9, 11, 84, 210],
+  ['a220', 'A220-300', 'airliner', 24, 1.8, 35, 0.4, 'wing2', 0x588157, 145, 1.6, 12.5, 78, 150],
+  ['a319', 'A319', 'airliner', 21, 2.0, 34, 0.42, 'wing2', 0xbc6c25, 140, 1.9, 12.5, 79, 165],
+  ['b737c', 'B737-700 Classic', 'airliner', 21, 2.0, 34, 0.45, 'wing2', 0x4361ee, 140, 1.9, 12, 78, 165],
+  // jumbo & cargo (existing a380 counts)
+  ['b7478i', 'B747-8I Queen', 'jumbo', 44, 3.2, 68, 0.6, 'wing4', 0x14213d, 467, 3.6, 10, 84, 240, true],
+  ['b747f', 'B747-400F Cargo', 'jumbo', 42, 3.2, 64, 0.6, 'wing4', 0x6c757d, 0, 3.8, 9.5, 82, 250, true],
+  ['an124', 'AN-124 Ruslan', 'jumbo', 40, 3.3, 73, 0.45, 'wing4', 0x7f8c8d, 0, 4.0, 9, 76, 260],
+  ['c17', 'C-17 Globemaster', 'jumbo', 36, 3.2, 52, 0.45, 'wing4', 0x5c6770, 0, 3.6, 10, 76, 240],
+  ['b777f', 'B777F Cargo', 'jumbo', 40, 3.1, 65, 0.52, 'wing2', 0x495057, 0, 3.4, 10, 82, 230],
+  ['a330f', 'A330-200F Cargo', 'jumbo', 36, 2.8, 60, 0.5, 'wing2', 0x343a40, 0, 3.1, 10, 80, 215],
+  ['c5', 'C-5 Galaxy', 'jumbo', 46, 3.6, 68, 0.45, 'wing4', 0x4f5d2f, 0, 4.2, 9, 78, 270],
+  // private & regional (existing shuttle counts)
+  ['citationx', 'Citation X', 'private', 14, 0.9, 20, 0.6, 'rear2', 0xf1faee, 12, 0.7, 22, 90, 70],
+  ['g650', 'Gulfstream G650', 'private', 18, 1.1, 30, 0.55, 'rear2', 0xe9ecef, 19, 0.9, 20, 92, 80],
+  ['lear75', 'Learjet 75', 'private', 13, 0.85, 16, 0.35, 'rear2', 0xfff3b0, 9, 0.6, 21, 84, 65],
+  ['pc12', 'Pilatus PC-12', 'private', 11, 0.9, 16, 0.05, 'prop1', 0xa8dadc, 9, 0.55, 9, 48, 60],
+  ['kingair', 'King Air 350', 'private', 12, 0.9, 17, 0.05, 'prop2', 0xcdb4db, 11, 0.6, 9, 50, 62],
+  ['global7500', 'Global 7500', 'private', 20, 1.1, 32, 0.6, 'rear2', 0xfafafa, 19, 1.0, 20, 94, 82],
+  ['phenom300', 'Phenom 300', 'private', 12, 0.85, 16, 0.3, 'rear2', 0xbde0fe, 10, 0.6, 20, 82, 62],
+  // VTOL & rescue (existing titan, rescue count)
+  ['osprey', 'Osprey Tiltrotor', 'vtol', 14, 1.3, 26, 0.0, 'tilt', 0x6b705c, 24, 1.4, 13, 60, 100],
+  ['chinook', 'Chinook Rescue', 'vtol', 18, 1.5, 18, 0, 'tandem', 0x556b2f, 33, 1.8, 10, 50, 110],
+  ['ambulance', 'Air Ambulance Heli', 'vtol', 12, 1.1, 13, 0, 'rotor', 0xfff0f0, 6, 0.9, 12, 52, 70],
+  ['coastguard', 'Coast Guard VTOL', 'vtol', 15, 1.3, 17, 0, 'rotor', 0xff7b00, 12, 1.2, 13, 56, 85],
+  // fighters (existing viper, valkyrie, phantom count)
+  ['f22', 'F-22 Raptor', 'fighter', 16, 1.1, 14, 0.7, 'tail2', 0x8d99ae, 1, 0.8, 30, 110, 60],
+  ['f35', 'F-35 Lightning', 'fighter', 14, 1.1, 11, 0.6, 'tail1', 0x6c757d, 1, 0.8, 28, 100, 58],
+  ['su57', 'Su-57 Felon', 'fighter', 17, 1.2, 14, 0.7, 'tail2', 0x495867, 1, 0.85, 29, 108, 62],
+  ['eurofighter', 'Eurofighter Typhoon', 'fighter', 14, 1.0, 11, 0.9, 'tail2', 0xa3b18a, 1, 0.75, 30, 112, 56],
+  ['sr71', 'SR-71 Blackbird', 'fighter', 26, 1.2, 17, 1.0, 'wing2', 0x111111, 2, 1.2, 32, 130, 70],
+];
+for (const f of NEW_FLEET) {
+  const [id, en, cat, L, R, span, sweep, eng, col, pax, mass, acc, vmax, hull, hump] = f;
+  CRAFTS.push({ id, em: '', en, cat, L, R, span, sweep, eng, col, pax, mass, acc, vmax, hull, armor: Math.max(0.7, hull / 110), lift: cat === 'fighter' ? 1.15 : 1.0, turn: cat === 'fighter' ? 2.0 : cat === 'private' ? 1.6 : 1.0, hump: !!hump, desc: (cat === 'jumbo' && pax === 0 ? 'Heavy cargo lifter' : pax + ' PAX') + ' · ' + en });
+}
+const CAT_OF = { shuttle: 'private', viper: 'fighter', titan: 'vtol', valkyrie: 'fighter', rescue: 'vtol', phantom: 'fighter', b737: 'airliner', a380: 'jumbo' };
+CRAFTS.forEach((c) => { if (!c.cat) c.cat = CAT_OF[c.id] || 'airliner'; if (c.id === 'b737') c.en = 'B737-800'; if (c.id === 'a380') c.en = 'A380-800 Jumbo'; });
+
+// ---------- parametric aircraft builder ----------
+function buildParametric(C, accent) {
+  const g = new THREE.Group(); const parts = {};
+  const body = new THREE.Group(); g.add(body); parts.body = body;
+  const mk = (geo, m, x, y, z, rx, ry, rz) => addMesh(body, geo, m, x, y, z, rx, ry, rz);
+  const flameMat = new THREE.MeshBasicMaterial({ color: 0x66d9ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+  const flames = []; const engine = new THREE.Group(); body.add(engine); parts.engine = engine;
+  const addFlame = (x, y, z, s) => { const f = new THREE.Mesh(new THREE.ConeGeometry(0.5 * s, 3 * s, 8), flameMat); f.rotation.x = -Math.PI / 2; f.position.set(x, y, z + 1.5 * s); engine.add(f); flames.push(f); };
+  const wingL = new THREE.Group(), wingR = new THREE.Group(); body.add(wingL, wingR); parts.wingL = wingL; parts.wingR = wingR;
+  const nose = new THREE.Group(); body.add(nose); parts.nose = nose;
+  const tail = new THREE.Group(); body.add(tail); parts.tail = tail;
+  const L = C.L, R = C.R, span = C.span / 2, fy = R + 1.6;
+  const liv = mat(accent || C.col, { metalness: 0.3, roughness: 0.5 });
+  const fighter = C.cat === 'fighter', heli = C.eng === 'rotor' || C.eng === 'tandem';
+  const hull = mat(fighter ? C.col : (C.col === 0xf8f9fa || C.cat === 'private' ? 0xf6f7f9 : 0xf1f3f5), { metalness: 0.35, roughness: 0.4 });
+  const nacelles = [];
+  if (heli) {
+    mk(new THREE.CapsuleGeometry(R, L * 0.6, 6, 14), hull, 0, fy, 0, Math.PI / 2);
+    addMesh(nose, new THREE.SphereGeometry(R * 0.9, 14, 10), GLASS, 0, fy, -L * 0.42).scale.set(1, 0.85, 1.1);
+    mk(new THREE.CylinderGeometry(R * 0.25, R * 0.35, L * 0.6, 8), hull, 0, fy + R * 0.2, L * 0.6, Math.PI / 2);
+    addMesh(tail, new THREE.BoxGeometry(0.2, R * 1.4, R * 1.2), liv, 0, fy + R * 0.8, L * 0.85);
+    const rotors = [];
+    const rotor = (z, y) => { const rg = new THREE.Group(); rg.position.set(0, y, z); body.add(rg); for (let k = 0; k < 4; k++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(span * 0.9, 0.08, 0.5), dark0); bl.rotation.y = k * Math.PI / 2; bl.position.set(Math.cos(k * Math.PI / 2) * span * 0.45, 0, Math.sin(k * Math.PI / 2) * span * 0.45); rg.add(bl); } rotors.push(rg); };
+    if (C.eng === 'tandem') { rotor(-L * 0.35, fy + R + 1.2); rotor(L * 0.55, fy + R + 2.2); } else rotor(0, fy + R + 1.2);
+    g.userData.rotors = rotors;
+    for (const s of [-1, 1]) addMesh(s < 0 ? wingL : wingR, new THREE.BoxGeometry(R * 1.6, 0.2, 1.2), liv, s * R * 1.5, fy, 0.5);
+  } else {
+    mk(new THREE.CylinderGeometry(R, R, L, 18), hull, 0, fy, 0, Math.PI / 2);
+    addMesh(nose, new THREE.SphereGeometry(R, 16, 12), hull, 0, fy, -L / 2).scale.set(1, fighter ? 0.7 : 0.95, fighter ? 2.4 : 1.5);
+    addMesh(nose, new THREE.BoxGeometry(R * 1.0, R * 0.32, 0.2), GLASS, 0, fy + R * 0.35, -L / 2 - R * 1.05);
+    mk(new THREE.ConeGeometry(R, L * 0.26, 18), hull, 0, fy + R * 0.22, L / 2 + L * 0.11, Math.PI / 2 + 0.12);
+    if (C.hump) mk(new THREE.SphereGeometry(R * 0.95, 16, 10), hull, 0, fy + R * 0.55, -L * 0.22).scale.set(1, 0.8, 2.6);
+    if (C.id === 'beluga') mk(new THREE.SphereGeometry(R * 1.05, 16, 10), hull, 0, fy + R * 0.5, 0).scale.set(1, 0.9, L / (2 * R) * 0.9);
+    mk(new THREE.BoxGeometry(R * 2.02, R * 0.26, L * 0.96), liv, 0, fy - R * 0.15, 0);
+    if (!fighter) {
+      const winM = new THREE.MeshBasicMaterial({ color: 0x1b2a3a });
+      const n = Math.max(6, Math.round(L / 1.4));
+      for (let k = 0; k < n; k++) { const z = -L / 2 + 2 + k * (L - 4) / Math.max(1, n - 1); mk(new THREE.BoxGeometry(0.08, 0.3, 0.24), winM, R + 0.01, fy + R * 0.3, z); mk(new THREE.BoxGeometry(0.08, 0.3, 0.24), winM, -R - 0.01, fy + R * 0.3, z); }
+    }
+    const chord = fighter ? span * 0.9 : Math.max(2.4, span * 0.28);
+    for (const s of [-1, 1]) {
+      const w = s < 0 ? wingL : wingR;
+      if (C.id === 'concorde' || C.sweep > 0.95) {
+        const dw = addMesh(w, new THREE.BoxGeometry(span, 0.3, span * 1.3), hull, s * (span / 2 + R * 0.5), fy - R * 0.4, L * 0.12); dw.rotation.y = s * 0.0;
+        dw.scale.set(1, 1, 1);
+      } else {
+        const wing = addMesh(w, new THREE.BoxGeometry(span, 0.32, chord), hull, s * (span / 2 + R * 0.6), fy - R * 0.5, L * 0.06 + span * C.sweep * 0.35);
+        wing.rotation.y = s * C.sweep; wing.rotation.z = s * 0.05;
+      }
+      if (C.eng === 'wing2' || C.eng === 'wing4') {
+        const nac = (x, z) => { const rr = Math.max(0.6, R * 0.5); addMesh(w, new THREE.CylinderGeometry(rr, rr * 0.92, rr * 3.8, 14), mat(0xd0d6dc, { metalness: 0.6 }), x, fy - R * 0.5 - rr * 1.4, z, Math.PI / 2); addMesh(w, new THREE.CylinderGeometry(rr * 0.85, rr * 0.85, 0.3, 14), dark0, x, fy - R * 0.5 - rr * 1.4, z - rr * 1.9, Math.PI / 2); addFlame(x, fy - R * 0.5 - rr * 1.4, z + rr * 2.0, rr * 0.8); nacelles.push({ x, y: fy - R * 0.5 - rr * 1.4, z, r: rr, parent: w }); };
+        nac(s * (R + span * 0.34), L * 0.02);
+        if (C.eng === 'wing4') nac(s * (R + span * 0.64), L * 0.02 + span * 0.12);
+      }
+      if (C.eng === 'prop2' || (C.eng === 'prop1' && s < 0)) {
+        if (C.eng === 'prop2') {
+          const x = s * (R + span * 0.35); addMesh(w, new THREE.CylinderGeometry(R * 0.35, R * 0.45, R * 3, 10), liv, x, fy + R * 0.2, -L * 0.02, Math.PI / 2);
+          const pr = new THREE.Group(); pr.position.set(x, fy + R * 0.2, -L * 0.02 - R * 1.6); w.add(pr);
+          for (let k = 0; k < 6; k++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.25, R * 2.2, 0.08), dark0); bl.rotation.z = k * Math.PI / 3; pr.add(bl); }
+          (g.userData.rotors = g.userData.rotors || []).push(pr);
+        }
+      }
+      if (C.eng === 'tilt') {
+        const x = s * (span + R * 0.3); addMesh(w, new THREE.CylinderGeometry(R * 0.45, R * 0.5, R * 3, 10), liv, x, fy + R * 0.3, 0, Math.PI / 2);
+        const pr = new THREE.Group(); pr.position.set(x, fy + R * 0.3, -R * 1.8); w.add(pr);
+        for (let k = 0; k < 3; k++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.3, R * 4.5, 0.1), dark0); bl.rotation.z = k * Math.PI / 1.5; pr.add(bl); }
+        (g.userData.rotors = g.userData.rotors || []).push(pr);
+      }
+    }
+    if (C.eng === 'prop1') { const pr = new THREE.Group(); pr.position.set(0, fy, -L / 2 - R * 1.6); nose.add(pr); for (let k = 0; k < 4; k++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.22, R * 2.4, 0.08), dark0); bl.rotation.z = k * Math.PI / 2; pr.add(bl); } (g.userData.rotors = g.userData.rotors || []).push(pr); }
+    if (C.eng === 'rear2' || C.eng === 'rear3') {
+      for (const s of [-1, 1]) { const x = s * (R + R * 0.55); addMesh(engine, new THREE.CylinderGeometry(R * 0.45, R * 0.42, R * 3.2, 12), mat(0xd0d6dc, { metalness: 0.6 }), x, fy + R * 0.25, L * 0.36, Math.PI / 2); addFlame(x, fy + R * 0.25, L * 0.36 + R * 1.7, R * 0.4); nacelles.push({ x, y: fy + R * 0.25, z: L * 0.36, r: R * 0.45, parent: engine }); }
+      if (C.eng === 'rear3') { addMesh(engine, new THREE.CylinderGeometry(R * 0.45, R * 0.42, R * 3, 12), mat(0xd0d6dc), 0, fy + R * 1.3, L * 0.42, Math.PI / 2); addFlame(0, fy + R * 1.3, L * 0.42 + R * 1.6, R * 0.4); }
+    }
+    if (C.eng === 'tail1' || C.eng === 'tail2') {
+      for (const s of C.eng === 'tail2' ? [-1, 1] : [0]) { const x = s * R * 0.55; addMesh(engine, new THREE.CylinderGeometry(R * 0.5, R * 0.55, R * 3, 12), dark0, x, fy - R * 0.1, L / 2 + R, Math.PI / 2); addFlame(x, fy - R * 0.1, L / 2 + R * 2.6, R * 0.5); nacelles.push({ x, y: fy - R * 0.1, z: L / 2 + R, r: R * 0.55, parent: engine }); }
+    }
+    // tail fin(s) + stabilizers
+    const finH = fighter ? R * 2.2 : R * 3.0;
+    if (fighter && C.eng === 'tail2') { for (const s of [-1, 1]) { const fin = addMesh(tail, new THREE.BoxGeometry(0.25, finH, R * 2.4), liv, s * R * 0.9, fy + R + finH * 0.4, L / 2 + L * 0.05); fin.rotation.x = -0.4; fin.rotation.z = -s * 0.3; } }
+    else { const fin = addMesh(tail, new THREE.BoxGeometry(0.35, finH, R * 2.6), liv, 0, fy + R + finH * 0.42, L / 2 + L * 0.1); fin.rotation.x = -0.45; }
+    if (!fighter) addMesh(tail, new THREE.BoxGeometry(span * 0.8, 0.25, Math.max(1.6, R * 1.4)), hull, 0, C.eng === 'rear2' ? fy + R + finH * 0.85 : fy + R * 0.6, L / 2 + L * 0.15);
+    else addMesh(tail, new THREE.BoxGeometry(span * 0.9, 0.2, R * 1.8), hull, 0, fy, L / 2 + R * 0.6);
+  }
+  const radius = heli ? Math.max(6, L * 0.55) : Math.max(5, Math.min(18, span * 0.75));
+  const gear = 1.6;
+  // landing gear
+  const gearG = new THREE.Group(); body.add(gearG);
+  const wheels = [];
+  for (const [x, z] of [[-radius * 0.35, -radius * 0.4], [radius * 0.35, -radius * 0.4], [0, radius * 0.45]]) {
+    addMesh(gearG, new THREE.CylinderGeometry(0.15, 0.15, gear, 6), mat(0x777), x, gear / 2 + 0.3, z);
+    const wh = addMesh(gearG, new THREE.CylinderGeometry(0.45, 0.45, 0.35, 10), mat(0x111), x, 0.45, z, 0, 0, Math.PI / 2); wheels.push(wh);
+  }
+  g.userData = Object.assign(g.userData, { parts, flames, radius, gear, flameMat, gearG, wheels, nacelles, dims: { L, R, span, fy, chord: Math.max(2.4, span * 0.28) } });
+  return g;
+}
+const _buildCraftOrig = buildCraft;
+buildCraft = function (idx, tint) {
+  const C = CRAFTS[idx] || CRAFTS[0];
+  let g;
+  if (C.L != null) g = buildParametric(C, tint);
+  else {
+    g = _buildCraftOrig(idx, tint);
+    // tag gear group (last group child of body) for animation
+    const body = g.userData.parts.body;
+    const groups = body.children.filter((c) => c.isGroup && !Object.values(g.userData.parts).includes(c));
+    g.userData.gearG = groups[groups.length - 1];
+    g.userData.wheels = g.userData.gearG ? g.userData.gearG.children.filter((c) => c.geometry && c.geometry.type === 'CylinderGeometry' && c.geometry.parameters.radiusTop > 0.3) : [];
+    const big = C.id === 'a380' || C.id === 'titan';
+    g.userData.dims = { L: C.id === 'a380' ? 30 : C.id === 'b737' ? 22 : 12, R: C.id === 'a380' ? 3.4 : C.id === 'b737' ? 2.0 : 2.2, span: C.id === 'a380' ? 17 : C.id === 'b737' ? 8.5 : 7, fy: C.id === 'a380' ? 5 : C.id === 'b737' ? 3.6 : 2.6, chord: C.id === 'a380' ? 7 : 4 };
+  }
+  addControlSurfaces(g, C);
+  return g;
+};
+
+// ---------- articulated control surfaces ----------
+function addControlSurfaces(g, C) {
+  const ud = g.userData; const body = ud.parts.body; const d = ud.dims;
+  const surfM = new THREE.MeshStandardMaterial({ color: 0xd9dee3, metalness: 0.4, roughness: 0.5 });
+  const spoilM = new THREE.MeshStandardMaterial({ color: 0xb8c0c8, metalness: 0.5, roughness: 0.45 });
+  const cs = { flaps: [], spoilers: [], ailerons: [], elevators: [], rudder: null, reversers: [], gear: ud.gearG, wheels: ud.wheels || [] };
+  const heli = C.eng === 'rotor' || C.eng === 'tandem' || C.id === 'rescue';
+  const wy = d.fy - d.R * 0.5;
+  for (const s of [-1, 1]) {
+    const w = s < 0 ? ud.parts.wingL : ud.parts.wingR;
+    // flap: hinge at leading edge of flap, trailing part of inner wing
+    const flapPivot = new THREE.Group();
+    const fw = d.span * 0.42, fc = Math.max(0.8, d.chord * 0.32);
+    flapPivot.position.set(s * (d.R + d.span * 0.28), wy, d.chord * 0.5 + d.span * 0.12);
+    const flap = new THREE.Mesh(new THREE.BoxGeometry(fw, 0.14, fc), surfM); flap.position.set(0, 0, fc / 2); flapPivot.add(flap);
+    w.add(flapPivot); cs.flaps.push(flapPivot);
+    // aileron: outer wing trailing edge
+    const ailPivot = new THREE.Group();
+    const aw = d.span * 0.3;
+    ailPivot.position.set(s * (d.R + d.span * 0.8), wy, d.chord * 0.5 + d.span * (C.sweep || 0.3) * 0.5);
+    const ail = new THREE.Mesh(new THREE.BoxGeometry(aw, 0.12, fc * 0.9), surfM); ail.position.set(0, 0, fc * 0.45); ailPivot.add(ail);
+    w.add(ailPivot); cs.ailerons.push({ p: ailPivot, s });
+    // spoiler: on top of wing, hinge at front edge
+    const spPivot = new THREE.Group();
+    spPivot.position.set(s * (d.R + d.span * 0.32), wy + 0.2, d.chord * 0.1 + d.span * 0.1);
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(fw * 0.9, 0.1, fc * 1.1), spoilM); sp.position.set(0, 0, fc * 0.55); spPivot.add(sp);
+    w.add(spPivot); cs.spoilers.push(spPivot);
+  }
+  // elevators on horizontal stabilizer
+  for (const s of [-1, 1]) {
+    const ep = new THREE.Group();
+    ep.position.set(s * d.span * 0.22, d.fy + d.R * 0.6, d.L / 2 + d.L * 0.15 + d.R * 0.7);
+    const el = new THREE.Mesh(new THREE.BoxGeometry(d.span * 0.36, 0.12, Math.max(0.6, d.R * 0.6)), surfM); el.position.set(0, 0, Math.max(0.6, d.R * 0.6) / 2); ep.add(el);
+    ud.parts.tail.add(ep); cs.elevators.push(ep);
+  }
+  // rudder: pivot at front edge of rudder on fin trailing edge
+  const rp = new THREE.Group();
+  const finH = d.R * 2.8;
+  rp.position.set(0, d.fy + d.R + finH * 0.35, d.L / 2 + d.L * 0.1 + d.R * 1.3);
+  const rd = new THREE.Mesh(new THREE.BoxGeometry(0.18, finH * 0.85, Math.max(0.6, d.R * 0.7)), new THREE.MeshStandardMaterial({ color: C.col || 0xc0c6cc, metalness: 0.3, roughness: 0.5 }));
+  rd.position.set(0, 0, Math.max(0.6, d.R * 0.7) / 2); rp.add(rd);
+  ud.parts.tail.add(rp); cs.rudder = rp;
+  // thrust reverser cowls on nacelles (or rear fuselage sides)
+  const nac = ud.nacelles && ud.nacelles.length ? ud.nacelles : [];
+  const revM = new THREE.MeshStandardMaterial({ color: 0x9aa3ab, metalness: 0.7, roughness: 0.35 });
+  const ventM = new THREE.MeshBasicMaterial({ color: 0xff9a3c });
+  if (nac.length) {
+    for (const n of nac) {
+      const cowl = new THREE.Mesh(new THREE.CylinderGeometry(n.r * 1.08, n.r * 1.08, n.r * 1.4, 14, 1, true), revM);
+      cowl.rotation.x = Math.PI / 2; cowl.position.set(n.x, n.y, n.z + n.r * 0.6); n.parent.add(cowl);
+      const vent = new THREE.Mesh(new THREE.CylinderGeometry(n.r * 1.02, n.r * 1.02, n.r * 0.8, 14, 1, true), ventM); vent.rotation.x = Math.PI / 2; vent.position.set(n.x, n.y, n.z + n.r * 1.2); vent.visible = false; n.parent.add(vent);
+      cs.reversers.push({ cowl, vent, z0: n.z + n.r * 0.6, slide: n.r * 1.3 });
+    }
+  } else {
+    for (const s of [-1, 1]) {
+      const cowl = new THREE.Mesh(new THREE.BoxGeometry(0.25, d.R * 0.8, d.R * 1.2), revM); cowl.position.set(s * (d.R + 0.1), d.fy, d.L * 0.38); body.add(cowl);
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.1, d.R * 0.6, d.R * 0.6), ventM); vent.position.set(s * (d.R + 0.05), d.fy, d.L * 0.38 - d.R * 0.8); vent.visible = false; body.add(vent);
+      cs.reversers.push({ cowl, vent, z0: d.L * 0.38, slide: d.R * 1.0 });
+    }
+  }
+  if (heli) { cs.flaps.forEach((f) => f.visible = false); cs.spoilers.forEach((f) => f.visible = false); }
+  cs.anim = { flap: 0, spoil: 0, rud: 0, ail: 0, ele: 0, rev: 0, gear: 1, wheel: 0 };
+  ud.ctrl = cs;
+}
+
+function updateControlSurfaces(p, dt) {
+  const cs = p.model && p.model.userData.ctrl; if (!cs) return;
+  const s = p.sys, I = p.input || {}, a = cs.anim;
+  const k = Math.min(1, dt * 4);
+  const flapT = [0, 20, 42][s.flaps || 0] * Math.PI / 180;
+  const braking = s.airbrake || (p.onGround && (s.rev || s.parkBrk) && p.vel.length() > 1) || (!p.onGround && s.rev);
+  const spoilT = braking ? 48 * Math.PI / 180 : 0;
+  const yawIn = (I.yawR ? 1 : 0) - (I.yawL ? 1 : 0);
+  const rudT = -yawIn * 28 * Math.PI / 180;
+  const rollIn = clamp((I.rollR ? 1 : 0) - (I.rollL ? 1 : 0) + (I.sx || 0), -1, 1);
+  const pitchIn = clamp((I.pitchUp ? 1 : 0) - (I.pitchDn ? 1 : 0) - (I.sy || 0), -1, 1);
+  a.flap += (flapT - a.flap) * k; a.spoil += (spoilT - a.spoil) * Math.min(1, dt * 6);
+  a.rud += (rudT - a.rud) * Math.min(1, dt * 8); a.ail += (rollIn - a.ail) * Math.min(1, dt * 8); a.ele += (pitchIn - a.ele) * Math.min(1, dt * 8);
+  const revOn = s.rev && p.onGround ? 1 : 0;
+  a.rev += (revOn - a.rev) * Math.min(1, dt * 5);
+  a.gear += ((s.gear ? 1 : 0) - a.gear) * Math.min(1, dt * 2.2);
+  for (const f of cs.flaps) f.rotation.x = a.flap;
+  for (const f of cs.spoilers) f.rotation.x = -a.spoil;
+  if (cs.rudder) cs.rudder.rotation.y = a.rud;
+  for (const q of cs.ailerons) q.p.rotation.x = -a.ail * q.s * 22 * Math.PI / 180;
+  for (const e of cs.elevators) e.rotation.x = -a.ele * 25 * Math.PI / 180;
+  for (const r of cs.reversers) { r.cowl.position.z = r.z0 + a.rev * r.slide; r.vent.visible = a.rev > 0.3; }
+  if (cs.gear) {
+    cs.gear.visible = a.gear > 0.03;
+    cs.gear.scale.y = Math.max(0.03, a.gear);
+    cs.gear.rotation.x = (1 - a.gear) * 1.3;
+  }
+  if (p.onGround) a.wheel += p.vel.length() * dt / 0.45;
+  for (const w of cs.wheels) w.rotation.x = a.wheel;
 }
 
 
@@ -913,6 +1287,9 @@ function stepPlayer(p, dt) {
       let dec = 0.9;                                   // rolling resistance
       if (s.airbrake) dec += 3.5;
       if (s.rev) dec += 2.0;
+      // authentic runway landing brake: FLAPS + AIRBRAKE + REV together brake much stronger (never reverse)
+      if (s.rev && s.airbrake) dec += 2.5;
+      if ((s.rev || s.airbrake) && s.flaps > 0) dec += 1.2 * s.flaps;
       const h = Math.hypot(p.vel.x, p.vel.z);
       if (h > 0) { const ns = Math.max(0, h - dec * dt); p.vel.x *= ns / h; p.vel.z *= ns / h; }
       if (power < 0.02 && !s.rev && h < 0.3) { p.vel.x = 0; p.vel.z = 0; }
@@ -1035,6 +1412,7 @@ function stepPlayer(p, dt) {
     if (p.hull < p.hullMax * 0.35) spawnSmoke(worldOf(p, null, 0, 3, 0), 0x333333, 1, true);
   }
   updateCraftVisual(p, dt);
+  updateControlSurfaces(p, dt);
 }
 function worldOf(p, obj, x, y, z) {
   const v = new THREE.Vector3(x, y, z); v.applyAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw); return v.add(p.pos);
@@ -1592,7 +1970,7 @@ const OVERHEAD = [
 function buildPaneUI(i) {
   const pane = document.createElement('div'); pane.className = 'pane'; pane.id = 'pane' + i;
   let sw = OVERHEAD.map(([k, label, cls]) => '<button class="sw ' + (cls || '') + '" data-sw="' + k + '"><i></i><span>' + label + '</span><small data-st="' + k + '"></small></button>').join('');
-  pane.innerHTML = '<canvas class="glass" data-k="glass"></canvas>' + '<div class="overhead">' + sw + '</div>' + '<div class="mission" data-k="mission"></div>' + '<div class="hint" data-k="hint"></div>' + '<div class="toast" data-k="toast"></div>' + '<div class="crashRep" data-k="crash"><h3> CRASH REPORT</h3><div class="d" data-k="crashd"></div><button data-k="respawn"> REPAIR / RESPAWN</button></div>' + '<div class="pname" data-k="pname"></div>' + '<div class="dash"><div class="dwrap">' + '<div class="pnl thrPnl"><div class="pnlT">THROTTLE</div><div class="thrBox"><div class="thr" data-k="thr"><div class="slot"></div><div class="lever" data-k="lever"></div></div>' + '<div class="thrSide"><button class="tb" data-k="thrUp">THROT +</button><button class="tb" data-k="idle">IDLE</button><button class="tb rev" data-k="revbtn">REV</button><button class="tb" data-k="thrDn">THROT −</button></div></div>' + '<div class="pnlT" data-k="thrTxt">THR 0%</div></div>' + '<div class="pnl scrPnl"><div class="annun" data-k="annun">' + ['STALL', 'PULL UP', 'LIMIT', 'GEAR', 'FIRE', 'DOOR', 'BRK', 'HULL'].map((a) => '<div class="an" data-an="' + a + '">' + a + '</div>').join('') + '</div>' + '<div class="screens"><canvas data-k="pfd" width="220" height="170"></canvas><canvas data-k="radar" width="170" height="170"></canvas></div></div>' + '<div class="pnl stickPnl"><div class="pnlT">FLIGHT STICK</div><div class="stickWrap"><div class="stick" data-k="stick"><div class="knob" data-k="knob"></div></div>' + '<div class="yawRow"><button class="tb" data-k="yawL">YAW L</button><button class="tb" data-k="yawR">YAW R</button></div>' + '<div class="lookRow"><button class="tb" data-k="lookL"> LOOK L</button><button class="tb" data-k="lookR">LOOK R </button></div>' + '<div class="lookRow navRow"><button class="tb destb" data-k="destb">DEST DMK</button><button class="tb simr" data-k="simr">SIM RATE 1X</button></div>' + '<div class="wpnRow"><button class="tb wpn" data-sw="cannon">CANNON</button><button class="tb wpn" data-sw="missile">MISSILE</button><button class="tb wpn" data-sw="flares">FLARES</button></div></div></div>' + '</div></div>';
+  pane.innerHTML = '<canvas class="glass" data-k="glass"></canvas>' + '<div class="overhead">' + sw + '</div>' + '<div class="mission" data-k="mission"></div>' + '<div class="hint" data-k="hint"></div>' + '<div class="toast" data-k="toast"></div>' + '<div class="crashRep" data-k="crash"><h3> CRASH REPORT</h3><div class="d" data-k="crashd"></div><button data-k="respawn"> REPAIR / RESPAWN</button></div>' + '<div class="pname" data-k="pname"></div>' + '<div class="dash"><div class="dwrap">' + '<div class="pnl thrPnl"><div class="pnlT">THROTTLE</div><div class="thrBox"><div class="thr" data-k="thr"><div class="slot"></div><div class="lever" data-k="lever"></div></div>' + '<div class="thrSide"><button class="tb" data-k="thrUp">THROT +</button><button class="tb" data-k="idle">IDLE</button><button class="tb rev" data-k="revbtn">REV</button><button class="tb" data-k="thrDn">THROT −</button></div></div>' + '<div class="pnlT" data-k="thrTxt">THR 0%</div></div>' + '<div class="pnl scrPnl"><div class="annun" data-k="annun">' + ['STALL', 'PULL UP', 'LIMIT', 'GEAR', 'FIRE', 'DOOR', 'BRK', 'HULL'].map((a) => '<div class="an" data-an="' + a + '">' + a + '</div>').join('') + '</div>' + '<div class="screens"><canvas data-k="pfd" width="220" height="170"></canvas><canvas data-k="radar" width="170" height="170"></canvas></div></div>' + '<div class="pnl stickPnl"><div class="pnlT">FLIGHT STICK</div><div class="stickWrap"><div class="stick" data-k="stick"><div class="knob" data-k="knob"></div></div>' + '<div class="yawRow"><button class="tb" data-k="yawL">YAW L</button><button class="tb" data-k="yawR">YAW R</button></div>' + '<div class="lookRow"><button class="tb" data-k="lookL"> LOOK L</button><button class="tb" data-k="lookR">LOOK R </button></div>' + '<div class="lookRow navRow"><button class="tb destb" data-k="destb">DEST DMK</button><button class="tb simr" data-k="simr">SIM RATE 1X</button></div>' + '<div class="lookRow navRow"><button class="tb extb" data-k="extb">EXT CAM: TAIL</button></div>' + '<div class="wpnRow"><button class="tb wpn" data-sw="cannon">CANNON</button><button class="tb wpn" data-sw="missile">MISSILE</button><button class="tb wpn" data-sw="flares">FLARES</button></div></div></div>' + '</div></div>';
   $('hud').appendChild(pane);
   const ui = { pane, q: (k) => pane.querySelector('[data-k="' + k + '"]'), glassDmg: 0, btns: {} };
   pane.querySelectorAll('[data-sw]').forEach((b) => {
@@ -1634,6 +2012,7 @@ function buildPaneUI(i) {
   hold(ui.q('lookR'), () => { const p = G_.players[i]; if (p) p.input.lookR = true; }, () => { const p = G_.players[i]; if (p) p.input.lookR = false; });
   ui.q('destb').addEventListener('pointerdown', (e) => { e.preventDefault(); const p = G_.players[i]; if (p) cycleDest(p); });
   ui.q('simr').addEventListener('pointerdown', (e) => { e.preventDefault(); const p = G_.players[i]; if (p) cycleSimRate(p); });
+  ui.q('extb').addEventListener('pointerdown', (e) => { e.preventDefault(); cycleExtCam(); });
   // flight stick
   const stick = ui.q('stick'), knob = ui.q('knob'); let spid = null;
   const upd = (e) => {
@@ -1854,6 +2233,7 @@ function updateHUD() {
     });
     ui.q('revbtn').classList.toggle('on', s.rev);
     { const di = destInfo(p); ui.q('destb').textContent = 'DEST ' + di.a.code; ui.q('simr').textContent = 'SIM RATE ' + (G_.simRate || 1) + 'X'; }
+    ui.q('extb').textContent = 'EXT CAM: ' + G_.extCam.toUpperCase();
     // lever
     const thr = ui.q('thr'); const h = thr.clientHeight || 80;
     ui.q('lever').style.top = (8 + (1 - p.throttle) * (h - 16)) + 'px';
@@ -2190,6 +2570,64 @@ function renderView(cam) {
 }
 
 
+// ===================== LIVE COCKPIT EXT CAM MONITOR (PiP, same WebGL context) =====================
+const EXT_MODES = ['tail', 'wing', 'gear', 'off'];
+G_.extCam = 'tail';
+const extCamera = new THREE.PerspectiveCamera(62, 1.5, 0.3, 14000);
+const EXT_LABEL = { tail: 'TAIL CAM', wing: 'WING CAM', gear: 'GEAR CAM', off: 'EXT CAM OFF' };
+function cycleExtCam() { G_.extCam = EXT_MODES[(EXT_MODES.indexOf(G_.extCam) + 1) % EXT_MODES.length]; }
+function extCamRect(i) {
+  const ui = UIS[i]; const r = ui && ui.rect ? ui.rect : { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
+  const W = window.innerWidth, H = window.innerHeight;
+  const dash = ui && ui.pane ? ui.pane.querySelector('.dash') : null;
+  const dashTop = dash ? dash.getBoundingClientRect().top : H * 0.6;
+  const w = Math.round(Math.min(300, Math.max(120, r.w * 0.26)));
+  const h = Math.round(w / 1.5);
+  const x = Math.round((r.x || 0) + r.w - w - 10);
+  const yTop = Math.round(dashTop - h - 8);
+  return { x, y: H - yTop - h, yTop, w, h };
+}
+function placeExtCam(p, mode) {
+  const d = p.model.userData.dims || { L: 12, R: 2, span: 7, fy: 3 };
+  const L = d.L, span = d.span, fy = d.fy;
+  let pos, look;
+  if (mode === 'tail') { pos = new THREE.Vector3(0, fy + d.R * 3.2 + 3 + L * 0.25, L / 2 + L * 0.75 + 10); look = new THREE.Vector3(0, fy - 1, -L * 0.1); }
+  else if (mode === 'wing') { pos = new THREE.Vector3(d.R + span * 0.55, fy + d.R * 2.2 + 4, -L * 0.55 - 6); look = new THREE.Vector3(d.R + span * 0.45, fy - d.R * 0.5, L * 0.25 + span * 0.2); }
+  else { pos = new THREE.Vector3(d.R + 3, 1.2, -L * 0.45 - 4); look = new THREE.Vector3(0, 0.6, 0); }
+  p.mesh.updateMatrixWorld(true);
+  pos.applyMatrix4(p.mesh.matrixWorld); look.applyMatrix4(p.mesh.matrixWorld);
+  extCamera.position.copy(pos); extCamera.up.set(0, 1, 0); extCamera.lookAt(look);
+}
+function renderExtCam(i) {
+  const el = $('extcam');
+  const p = G_.players[i];
+  if (!G_.running || !p || G_.split) { if (el) el.style.display = 'none'; return; }
+  if (G_.extCam === 'off') { const rc0 = extCamRect(i); if (el) { el.style.display = 'block'; el.style.left = rc0.x + 'px'; el.style.top = rc0.yTop + 'px'; el.style.width = rc0.w + 'px'; el.style.height = '26px'; $('extcamLbl').textContent = 'EXT CAM OFF'; $('extcamBtn').textContent = 'EXT CAM: OFF'; } return; }
+  $('extcamBtn').textContent = 'EXT CAM: ' + G_.extCam.toUpperCase();
+  const rc = extCamRect(i);
+  if (el) { el.style.display = 'block'; el.style.left = rc.x + 'px'; el.style.top = rc.yTop + 'px'; el.style.width = rc.w + 'px'; el.style.height = rc.h + 'px'; const lb = $('extcamLbl'); if (lb) lb.textContent = EXT_LABEL[G_.extCam]; }
+  const wasVisible = p.mesh.visible;
+  p.mesh.visible = true;
+  const ckVis = COCKPITS.map((c) => c.group.visible); COCKPITS.forEach((c) => c.group.visible = false);
+  placeExtCam(p, G_.extCam);
+  extCamera.aspect = rc.w / rc.h; extCamera.updateProjectionMatrix();
+  // floating origin shift for this camera
+  beginRenderOrigin(extCamera.position);
+  const sx = extCamera.position.x, sz = extCamera.position.z;
+  extCamera.position.x -= ORIGIN.x; extCamera.position.z -= ORIGIN.z;
+  renderer.setScissorTest(true);
+  renderer.setViewport(rc.x, rc.y, rc.w, rc.h); renderer.setScissor(rc.x, rc.y, rc.w, rc.h);
+  renderer.render(scene, extCamera);
+  extCamera.position.x = sx; extCamera.position.z = sz;
+  endRenderOrigin();
+  renderer.setScissorTest(false);
+  COCKPITS.forEach((c, k) => c.group.visible = ckVis[k]);
+  p.mesh.visible = wasVisible;
+}
+
+$('extcamBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); cycleExtCam(); $('extcamBtn').textContent = 'EXT CAM: ' + G_.extCam.toUpperCase(); });
+
+
 // ===================== ONLINE (Supabase Realtime Broadcast) =====================
 const SB_HOST = 'gnekmucmrbhgroogcask.supabase.co', SB_KEY = 'sb_publishable_rz5UJIdh7vr_IALCYRppHQ_Bpcrj27j';
 const NET = { ws: null, code: null, id: 'c' + Math.random().toString(36).slice(2, 10), isHost: false, joined: false, ref: 0, joinRef: null, hb: null, ros: [], want: false, retry: 0, slot: -1, cb: null, started: false, cfg: null, lastRx: 0, helloT: null, wd: null };
@@ -2294,11 +2732,16 @@ const STARTS = [{ id: 'ready', em: '', en: 'START: READY', d: 'Power & engines O
 function renderMenu() {
   $('startGrid').innerHTML = STARTS.map((m) => '<div class="card' + (S.start === m.id ? ' on' : '') + '" data-s="' + m.id + '"><span class="em">' + m.em + '</span>' + m.en + '<span class="en">' + m.d + '</span></div>').join('');
   $('modeGrid').innerHTML = MODES.map((m) => '<div class="card' + (S.mode === m.id ? ' on' : '') + '" data-m="' + m.id + '"><span class="em">' + m.em + '</span>' + m.en.toUpperCase() + '<span class="en">' + m.en + '</span></div>').join('');
-  $('craftGrid').innerHTML = CRAFTS.map((c, i) => '<div class="card' + (S.craft === i ? ' on' : '') + '" data-c="' + i + '">' + c.en.toUpperCase() + '<span class="en">' + c.en + '</span><span class="st">' + c.hull + ' · ' + c.pax + ' · ' + Math.round(c.vmax * 3.6) + 'km/h</span></div>').join('');
+  if (!S.cat) S.cat = 'all';
+  $('mapGrid').innerHTML = MAPS.map((m, i) => '<div class="card' + (S.map === i ? ' on' : '') + '" data-map="' + i + '">' + m.en + '<span class="en">' + m.desc + '</span></div>').join('');
+  $('catTabs').innerHTML = FLEET_CATS.map((c) => '<button class="tab' + (S.cat === c.id ? ' on' : '') + '" data-cat="' + c.id + '">' + c.en + ' (' + (c.id === 'all' ? CRAFTS.length : CRAFTS.filter((x) => x.cat === c.id).length) + ')</button>').join('');
+  $('craftGrid').innerHTML = CRAFTS.map((c, i) => ({ c, i })).filter((o) => S.cat === 'all' || o.c.cat === S.cat).map(({ c, i }) => '<div class="card' + (S.craft === i ? ' on' : '') + '" data-c="' + i + '">' + c.en.toUpperCase() + '<span class="en">' + c.en + '</span><span class="st">' + c.hull + ' · ' + c.pax + ' · ' + Math.round(c.vmax * 3.6) + 'km/h</span></div>').join('');
   const c = CRAFTS[S.craft], m = MODES.find((x) => x.id === S.mode);
   $('selInfo').textContent = m.em + ' ' + m.en.toUpperCase() + ' · ' + c.em + ' ' + c.en + ' — ' + c.desc + ' · START: ' + (S.start === 'cold' ? 'COLD & DARK' : 'READY');
 }
 $('modeGrid').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c) return; S.mode = c.dataset.m; saveS(); renderMenu(); if (NET.isHost && NET.code) sendLobby(); });
+$('mapGrid').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c) return; S.map = +c.dataset.map; saveS(); applyMap(S.map); renderMenu(); });
+$('catTabs').addEventListener('click', (e) => { const c = e.target.closest('.tab'); if (!c) return; S.cat = c.dataset.cat; renderMenu(); });
 $('startGrid').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c) return; S.start = c.dataset.s; saveS(); renderMenu(); });
 $('craftGrid').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c) return; S.craft = +c.dataset.c; saveS(); renderMenu(); if (NET.code && !NET.isHost) netSend({ t: 'hello', craft: S.craft }); if (NET.isHost) { const r = NET.ros.find((x) => x.id === NET.id); if (r) r.craft = S.craft; sendLobby(); } });
 $('b1p').onclick = () => { audioInit(); startGame({ split: false, mode: S.mode }); };
@@ -2328,29 +2771,46 @@ function toMenu() {
 }
 
 
-// ===================== 3D CRAFT THUMBNAILS FOR SELECTION CARDS (no emojis) =====================
+// ===================== 3D CRAFT THUMBNAILS (lazy, batched; no emojis) =====================
 const THUMBS = [];
-function renderCraftThumbs() {
+let thumbRR = null, thumbScene = null, thumbCam = null, thumbQueue = [], thumbTimer = 0;
+function thumbInit() {
+  if (thumbRR) return true;
   try {
-    const rr = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    rr.setSize(200, 130);
-    const sc = new THREE.Scene();
-    sc.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.2));
-    const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(5, 8, 6); sc.add(dl);
-    const cam = new THREE.PerspectiveCamera(35, 200 / 130, 0.1, 500);
-    for (let i = 0; i < CRAFTS.length; i++) {
-      const m = buildCraft(i);
-      sc.add(m);
-      const bb = new THREE.Box3().setFromObject(m); const sz = bb.getSize(new THREE.Vector3()); const c = bb.getCenter(new THREE.Vector3());
-      const rad = Math.max(sz.x, sz.y, sz.z);
-      cam.position.set(c.x + rad * 0.9, c.y + rad * 0.55, c.z + rad * 1.25);
-      cam.lookAt(c);
-      rr.render(sc, cam);
-      THUMBS[i] = rr.domElement.toDataURL('image/png');
-      sc.remove(m);
-    }
-    rr.dispose();
-  } catch (e) { /* thumbnails optional */ }
+    thumbRR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    thumbRR.setSize(200, 130);
+    thumbScene = new THREE.Scene();
+    thumbScene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.2));
+    const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(5, 8, 6); thumbScene.add(dl);
+    thumbCam = new THREE.PerspectiveCamera(35, 200 / 130, 0.1, 500);
+    return true;
+  } catch (e) { return false; }
+}
+function renderOneThumb(i) {
+  if (THUMBS[i] || !thumbInit()) return;
+  const m = buildCraft(i);
+  thumbScene.add(m);
+  const bb = new THREE.Box3().setFromObject(m); const sz = bb.getSize(new THREE.Vector3()); const c = bb.getCenter(new THREE.Vector3());
+  const rad = Math.max(sz.x, sz.y, sz.z);
+  thumbCam.position.set(c.x + rad * 0.9, c.y + rad * 0.55, c.z + rad * 1.25);
+  thumbCam.lookAt(c);
+  thumbRR.render(thumbScene, thumbCam);
+  THUMBS[i] = thumbRR.domElement.toDataURL('image/png');
+  thumbScene.remove(m);
+}
+function thumbStep() {
+  thumbTimer = 0;
+  const t0 = performance.now();
+  while (thumbQueue.length && performance.now() - t0 < 12) renderOneThumb(thumbQueue.shift());
+  applyThumbs();
+  if (thumbQueue.length) thumbTimer = setTimeout(thumbStep, 16);
+}
+function renderCraftThumbs() { queueVisibleThumbs(); }
+function queueVisibleThumbs() {
+  const ids = [...document.querySelectorAll('#craftGrid .card')].map((c) => +c.dataset.c).filter((i) => !THUMBS[i]);
+  thumbQueue = ids;
+  if (thumbQueue.length && !thumbTimer) thumbTimer = setTimeout(thumbStep, 0);
+  applyThumbs();
 }
 function applyThumbs() {
   document.querySelectorAll('#craftGrid .card').forEach((card) => {
@@ -2474,6 +2934,7 @@ function frame(now) {
       stepEnemies(sdt); stepShots(sdt); stepDebris(sdt); stepRemotes(sdt);
     }
     stepTrain(dt); stepAirliners(dt * rate);
+    { const q = G_.players[0]; if (q) updateMapFx(dt, q.pos.x, q.pos.z); }
     tutStep(dt);
     netBroadcastState(dt);
     for (let i = 0; i < G_.players.length; i++) { const p = G_.players[i]; engineSound(i, p.alive && p.sys.batt ? (p.n1 + p.n1b) / 2 : 0, p.vel.length()); }
@@ -2509,6 +2970,7 @@ function frame(now) {
       for (let j = 0; j < COCKPITS.length; j++) COCKPITS[j].group.visible = j === i;
       renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
       renderView(cams[i]);
+      if (i === 0) renderExtCam(0);
       if (p && !G_.split) p.mesh.visible = false;
     }
     // other local player craft visible from inside your cockpit
@@ -2536,6 +2998,7 @@ window.__RC = {
 renderCraftThumbs();
 const _rm = renderMenu; renderMenu = function () { _rm(); applyThumbs(); };
 applyThumbs();
+applyMap(S.map || 0);
 </script>
 </body>
 </html>

@@ -112,6 +112,7 @@ function frame(now) {
       stepEnemies(sdt); stepShots(sdt); stepDebris(sdt); stepRemotes(sdt);
     }
     stepTrain(dt); stepAirliners(dt * rate);
+    { const q = G_.players[0]; if (q) updateMapFx(dt, q.pos.x, q.pos.z); }
     tutStep(dt);
     netBroadcastState(dt);
     for (let i = 0; i < G_.players.length; i++) { const p = G_.players[i]; engineSound(i, p.alive && p.sys.batt ? (p.n1 + p.n1b) / 2 : 0, p.vel.length()); }
@@ -147,6 +148,7 @@ function frame(now) {
       for (let j = 0; j < COCKPITS.length; j++) COCKPITS[j].group.visible = j === i;
       renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
       renderView(cams[i]);
+      if (i === 0) renderExtCam(0);
       if (p && !G_.split) p.mesh.visible = false;
     }
     // other local player craft visible from inside your cockpit
@@ -174,6 +176,7 @@ window.__RC = {
 renderCraftThumbs();
 const _rm = renderMenu; renderMenu = function () { _rm(); applyThumbs(); };
 applyThumbs();
+applyMap(S.map || 0);
 </script>
 </body>
 </html>

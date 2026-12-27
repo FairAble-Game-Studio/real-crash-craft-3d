@@ -103,11 +103,16 @@ const STARTS = [{ id: 'ready', em: '', en: 'START: READY', d: 'Power & engines O
 function renderMenu() {
   $('startGrid').innerHTML = STARTS.map((m) => '<div class="card' + (S.start === m.id ? ' on' : '') + '" data-s="' + m.id + '"><span class="em">' + m.em + '</span>' + m.en + '<span class="en">' + m.d + '</span></div>').join('');
   $('modeGrid').innerHTML = MODES.map((m) => '<div class="card' + (S.mode === m.id ? ' on' : '') + '" data-m="' + m.id + '"><span class="em">' + m.em + '</span>' + m.en.toUpperCase() + '<span class="en">' + m.en + '</span></div>').join('');
-  $('craftGrid').innerHTML = CRAFTS.map((c, i) => '<div class="card' + (S.craft === i ? ' on' : '') + '" data-c="' + i + '">' + c.en.toUpperCase() + '<span class="en">' + c.en + '</span><span class="st">' + c.hull + ' · ' + c.pax + ' · ' + Math.round(c.vmax * 3.6) + 'km/h</span></div>').join('');
+  if (!S.cat) S.cat = 'all';
+  $('mapGrid').innerHTML = MAPS.map((m, i) => '<div class="card' + (S.map === i ? ' on' : '') + '" data-map="' + i + '">' + m.en + '<span class="en">' + m.desc + '</span></div>').join('');
+  $('catTabs').innerHTML = FLEET_CATS.map((c) => '<button class="tab' + (S.cat === c.id ? ' on' : '') + '" data-cat="' + c.id + '">' + c.en + ' (' + (c.id === 'all' ? CRAFTS.length : CRAFTS.filter((x) => x.cat === c.id).length) + ')</button>').join('');
+  $('craftGrid').innerHTML = CRAFTS.map((c, i) => ({ c, i })).filter((o) => S.cat === 'all' || o.c.cat === S.cat).map(({ c, i }) => '<div class="card' + (S.craft === i ? ' on' : '') + '" data-c="' + i + '">' + c.en.toUpperCase() + '<span class="en">' + c.en + '</span><span class="st">' + c.hull + ' · ' + c.pax + ' · ' + Math.round(c.vmax * 3.6) + 'km/h</span></div>').join('');
   const c = CRAFTS[S.craft], m = MODES.find((x) => x.id === S.mode);
   $('selInfo').textContent = m.em + ' ' + m.en.toUpperCase() + ' · ' + c.em + ' ' + c.en + ' — ' + c.desc + ' · START: ' + (S.start === 'cold' ? 'COLD & DARK' : 'READY');
 }
 $('modeGrid').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c) return; S.mode = c.dataset.m; saveS(); renderMenu(); if (NET.isHost && NET.code) sendLobby(); });
+$('mapGrid').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c) return; S.map = +c.dataset.map; saveS(); applyMap(S.map); renderMenu(); });
+$('catTabs').addEventListener('click', (e) => { const c = e.target.closest('.tab'); if (!c) return; S.cat = c.dataset.cat; renderMenu(); });
 $('startGrid').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c) return; S.start = c.dataset.s; saveS(); renderMenu(); });
 $('craftGrid').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c) return; S.craft = +c.dataset.c; saveS(); renderMenu(); if (NET.code && !NET.isHost) netSend({ t: 'hello', craft: S.craft }); if (NET.isHost) { const r = NET.ros.find((x) => x.id === NET.id); if (r) r.craft = S.craft; sendLobby(); } });
 $('b1p').onclick = () => { audioInit(); startGame({ split: false, mode: S.mode }); };

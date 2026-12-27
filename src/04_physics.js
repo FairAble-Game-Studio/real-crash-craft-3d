@@ -155,6 +155,9 @@ function stepPlayer(p, dt) {
       let dec = 0.9;                                   // rolling resistance
       if (s.airbrake) dec += 3.5;
       if (s.rev) dec += 2.0;
+      // authentic runway landing brake: FLAPS + AIRBRAKE + REV together brake much stronger (never reverse)
+      if (s.rev && s.airbrake) dec += 2.5;
+      if ((s.rev || s.airbrake) && s.flaps > 0) dec += 1.2 * s.flaps;
       const h = Math.hypot(p.vel.x, p.vel.z);
       if (h > 0) { const ns = Math.max(0, h - dec * dt); p.vel.x *= ns / h; p.vel.z *= ns / h; }
       if (power < 0.02 && !s.rev && h < 0.3) { p.vel.x = 0; p.vel.z = 0; }
@@ -277,6 +280,7 @@ function stepPlayer(p, dt) {
     if (p.hull < p.hullMax * 0.35) spawnSmoke(worldOf(p, null, 0, 3, 0), 0x333333, 1, true);
   }
   updateCraftVisual(p, dt);
+  updateControlSurfaces(p, dt);
 }
 function worldOf(p, obj, x, y, z) {
   const v = new THREE.Vector3(x, y, z); v.applyAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw); return v.add(p.pos);
