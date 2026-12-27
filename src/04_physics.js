@@ -57,6 +57,13 @@ function restorePartsVisual(p) {
 }
 function hint(p, msg, t) { p.hint = msg; p.hintT = t || 2.2; }
 
+// gentle manual control curve: 8% deadzone, then a soft quadratic response so small finger moves do not jerk the plane
+function shapeAxis(x) {
+  x = clamp(x, -1, 1); const a = Math.abs(x);
+  if (a < 0.08) return 0;
+  const t = (a - 0.08) / 0.92;
+  return Math.sign(x) * (0.35 * t + 0.65 * t * t);
+}
 const fwdOf = (yaw) => new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
 const engCount = (p) => (p.sys.eng1 && p.n1 > 0.05 ? 1 : 0) + (p.sys.eng2 && p.n1b > 0.05 ? 1 : 0);
 
@@ -105,8 +112,12 @@ function stepPlayer(p, dt) {
   p.hintT -= dt; if (p.hintT <= 0) p.hint = '';
 
   // ---- throttle lever keys (gradual movement of the lever)
-  if (I.thrUp) p.throttle = clamp(p.throttle + dt * 0.35, 0, 1);
-  if (I.thrDn) p.throttle = clamp(p.throttle - dt * 0.35, 0, 1);
+  if (p.thrCmd == null) p.thrCmd = p.throttle;
+  if (I.thrUp) p.thrCmd = clamp(p.thrCmd + dt * 0.3, 0, 1);
+  if (I.thrDn) p.thrCmd = clamp(p.thrCmd - dt * 0.3, 0, 1);
+  // smooth throttle lever response: the lever glides toward the commanded position
+  p.throttle += (p.thrCmd - p.throttle) * Math.min(1, dt * 4);
+  if (Math.abs(p.thrCmd - p.throttle) < 0.002) p.throttle = p.thrCmd;
 
   // ---- engine spool: N1 follows throttle smoothly
   const fuelOk = p.fuel > 0;
@@ -123,12 +134,13 @@ function stepPlayer(p, dt) {
   if (s.fire) { p.hull -= dt * 1.2 * p.hullMax / 100; if (Math.random() < dt * 20) spawnSmoke(p.pos.clone().add(new THREE.Vector3(0, 2, 3)), 0xff5a1a, 1, true); if (p.hull <= 0) { p.hull = 0; destroyCraft(p, { v: 0, kmh: 0, g: 0, level: 'hard', what: 'fire', side: 'tail' }, p.pos); return; } }
 
   // ---- stick input
-  let pitchIn = (I.pitchUp ? 1 : 0) - (I.pitchDn ? 1 : 0) - clamp(I.sy, -1, 1); // stick up on screen = sy negative = pull = pitch up
-  let rollIn = (I.rollR ? 1 : 0) - (I.rollL ? 1 : 0) + clamp(I.sx, -1, 1);
-  const yawIn = (I.yawR ? 1 : 0) - (I.yawL ? 1 : 0);
+  let pitchIn = (I.pitchUp ? 1 : 0) - (I.pitchDn ? 1 : 0) - shapeAxis(I.sy); // stick up on screen = sy negative = pull = pitch up
+  let rollIn = (I.rollR ? 1 : 0) - (I.rollL ? 1 : 0) + shapeAxis(I.sx);
+  const yawIn = shapeAxis((I.yawR ? 1 : 0) - (I.yawL ? 1 : 0));
   pitchIn = clamp(pitchIn, -1, 1); rollIn = clamp(rollIn, -1, 1);
-  p.stickP += (pitchIn - p.stickP) * Math.min(1, dt * 10);
-  p.stickR += (rollIn - p.stickR) * Math.min(1, dt * 10);
+  p.stickP += (pitchIn - p.stickP) * Math.min(1, dt * 5);
+  p.stickR += (rollIn - p.stickR) * Math.min(1, dt * 5);
+  pitchIn = p.stickP; rollIn = p.stickR; // smoothed stick drives the control surfaces
 
   let spd = p.vel.length();
   const fwdSpeed = p.vel.dot(fwd);
@@ -163,9 +175,10 @@ function stepPlayer(p, dt) {
       if (power < 0.02 && !s.rev && h < 0.3) { p.vel.x = 0; p.vel.z = 0; }
     }
     // nose-wheel / rudder steering on the ground
-    const steer = clamp(yawIn + rollIn * 0.6, -1, 1);
+    const steer = clamp(yawIn + rollIn * 0.45, -1, 1);
     const gh = Math.hypot(p.vel.x, p.vel.z);
-    if (!s.parkBrk) p.yaw = wrapPi(p.yaw + steer * C.turn * 0.55 * clamp(gh / 6, 0, 1) * Math.sign(fwdSpeed || 1) * dt * 1.2);
+    // gentle, predictable nose-wheel steering: slower at high speed so the plane does not spin out on the runway
+    if (!s.parkBrk) p.yaw = wrapPi(p.yaw + steer * C.turn * 0.3 * clamp(gh / 8, 0, 1) * (1 - 0.45 * clamp(gh / 40, 0, 1)) * Math.sign(fwdSpeed || 1) * dt * 1.2);
     // tyres keep velocity along heading
     const f2 = fwdOf(p.yaw); const along = p.vel.x * f2.x + p.vel.z * f2.z;
     p.vel.x = f2.x * along; p.vel.z = f2.z * along;
@@ -173,39 +186,37 @@ function stepPlayer(p, dt) {
     if (!s.gear && gh > 2) { p.bellyScrape = true; p.hull -= dt * 2.5 * p.hullMax / 100 / C.armor; p.scrapeT -= dt; if (p.scrapeT <= 0) { p.scrapeT = 0.12; burst(p.pos.clone().add(new THREE.Vector3(0, 0.3, 0)), 0xffc040, 4, 10, 0.5); SND.scrape(); } p.vel.x *= Math.exp(-1.5 * dt); p.vel.z *= Math.exp(-1.5 * dt); if (p.hull <= 0) { p.hull = 0; destroyCraft(p, { v: gh, kmh: Math.round(gh * 3.6), g: 3, level: 'hard', what: 'belly', side: 'bottom' }, p.pos); return; } }
     // rotation & lift-off
     const vr = 24 / Math.sqrt(C.lift) * (s.flaps > 0 ? 0.85 : 1);
-    const wantRotate = pitchIn > 0.15; // manual rotation only: the pilot pulls the stick back
-    p.pitch += ((wantRotate ? 0.16 : 0) - p.pitch) * Math.min(1, dt * 2.5);
+    const wantRotate = pitchIn > 0.18; // manual rotation only: the pilot pulls the stick back
+    // gentle nose-up rotation proportional to how far the stick is pulled
+    p.pitch += ((wantRotate ? 0.07 + 0.06 * clamp(pitchIn, 0, 1) : 0) - p.pitch) * Math.min(1, dt * 1.8);
     if (along > vr && wantRotate && s.gear) {
-      p.onGround = false; p.wasAir = true; p.vel.y = 2.5; toast(p, ' TAKEOFF! Speed ' + Math.round(along * 3.6) + ' km/h', 1.8);
+      p.onGround = false; p.wasAir = true; p.vel.y = 1.2; p.pitch = Math.max(p.pitch, 0.08); toast(p, ' TAKEOFF! Speed ' + Math.round(along * 3.6) + ' km/h', 1.8);
       if (G_.tutorial) tutEvent('takeoff');
     } else if (along > vr * 0.8 && wantRotate && !s.gear && !p.hint) hint(p, 'GEAR UP — LOWER GEAR? (gear is up)', 0.3);
     p.roll += (0 - p.roll) * Math.min(1, dt * 4);
     if (p.onGround) { p.vel.y = 0; p.pos.y = 0; }
   } else {
     // ---- airborne attitude dynamics
-    const auth = clamp(spd / 22, 0.15, 1);
-    const maxPitch = 0.55, maxRoll = 1.15;
-    let tgtPitch, tgtRoll;
-    if (false) {
-    } else {
-      // raw: stick moves angular rates; attitude stays where you leave it
-      p.pitch += pitchIn * 0.7 * auth * dt;
-      p.roll += rollIn * 1.6 * auth * dt;
-      tgtPitch = p.pitch; tgtRoll = p.roll;
-    }
-    const resp = 1;
-    p.pitch += (tgtPitch - p.pitch) * Math.min(1, dt * 2.6 * resp);
-    p.roll += (tgtRoll - p.roll) * Math.min(1, dt * 3.0 * resp);
-    p.pitch = clamp(p.pitch, -1.2, 1.2); p.roll = wrapPi(p.roll);
+    const auth = clamp(spd / 26, 0.25, 1);
+    // calm manual rates for young pilots (still 100% manual: the stick sets the rate)
+    p.pitch += pitchIn * 0.30 * auth * dt;
+    p.roll += rollIn * 0.60 * auth * dt;
+    // natural aerodynamic stability (tail and wing dihedral), always on, not an assist toggle:
+    // with the stick centered the nose and wings smoothly settle back toward level
+    if (Math.abs(pitchIn) < 0.03) p.pitch += (0.02 - p.pitch) * Math.min(1, dt * 0.45);
+    let rr = wrapPi(p.roll);
+    if (Math.abs(rollIn) < 0.03) rr += (0 - rr) * Math.min(1, dt * 0.8);
+    // attitude limits: no flipping upside down, no vertical dives or climbs
+    p.pitch = clamp(p.pitch, -0.45, 0.40); p.roll = clamp(rr, -0.90, 0.90);
     // rudder yaw
-    p.yaw = wrapPi(p.yaw + yawIn * 0.45 * auth * dt);
+    p.yaw = wrapPi(p.yaw + yawIn * 0.22 * auth * dt);
     // damaged wing pulls roll
     p.roll += (p.parts.wingR - p.parts.wingL) * 0.25 * dt;
 
     // ---- bank-to-turn: yaw rate from bank angle and speed
     const vTurn = Math.max(spd, 6);
     let yawRate = G * Math.tan(clamp(p.roll, -1.25, 1.25)) / vTurn * Math.cos(p.pitch);
-    yawRate = clamp(yawRate, -1.2, 1.2);
+    yawRate = clamp(yawRate, -0.6, 0.6);
     p.yaw = wrapPi(p.yaw + yawRate * dt);
     p.angVel.yaw = yawRate;
 

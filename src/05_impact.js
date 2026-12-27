@@ -99,11 +99,12 @@ function groundContact(p) {
     return;
   }
   const point = p.pos.clone(); point.y = 0.3;
-  if (vImpact < 7) {
+  const bankAbs = Math.abs(wrapPi(p.roll)), steepNose = p.pitch < -0.35;
+  if (vImpact < 10 && bankAbs < 0.6 && !steepNose) { // forgiving touchdown for gentle landings
     if (p.wasAir) { toast(p, ' SOFT LANDING (' + (vImpact * 3.6).toFixed(0) + ' km/h down)'); if (vImpact > 1) SND.bump(); }
     p.wasAir = false; p.lastLand = { v: vImpact, soft: true, t: G_.time };
     onLanded(p, true, vImpact);
-  } else if (vImpact <= 11) {
+  } else if (vImpact <= 16 && bankAbs < 0.8 && !steepNose) {
     p.wasAir = false; toast(p, ' HARD LANDING ' + Math.round(vImpact * 3.6) + ' km/h'); SND.bump(); burst(point, 0xccbb99, 10, 8, 0.5); addShake(p, 0.3);
     p.lastLand = { v: vImpact, soft: false, t: G_.time };
     onLanded(p, false, vImpact);

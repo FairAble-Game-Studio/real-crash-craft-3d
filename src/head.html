@@ -121,15 +121,30 @@ canvas.glass{position:absolute;inset:0;width:100%;height:100%;pointer-events:non
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:30}
 #pauseBtn{position:fixed;top:calc(4px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:25;background:#06182acc;border:1.5px solid #ffffff55;border-radius:9px;padding:3px 9px;font-weight:900;font-size:13px;display:none}
 .splitLine{position:absolute;background:#ffd23f;pointer-events:none}
+
+/* ---------- clean primary row + PANEL drawer ---------- */
+.primaryRow{display:flex;gap:4px;justify-content:center;width:100%;flex-wrap:nowrap}
+.primaryRow .pb{flex:1 1 0;min-width:0;max-width:110px;min-height:40px;font-size:12px;border-radius:8px;padding:4px 2px;justify-content:center;border-width:2px}
+.primaryRow .pb small{font-size:9px}
+.pb.cEng{border-color:#3ccf6a}.pb.cExt{border-color:#4fd8ff;background:linear-gradient(180deg,#1f4a5a,#15303a)}.pb.cPanel{border-color:#c9a0ff;background:linear-gradient(180deg,#4a3a6a,#2a2040)}
+.primaryRow .extb span,.primaryRow [data-k="extb"]{font-size:11px}
+.panelDrawer{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;width:100%;padding-top:3px}
+.panelDrawer .tb{min-height:34px;min-width:64px;font-size:11px;padding:5px 8px}
+.panelDrawer .sw{min-width:58px;min-height:36px;font-size:10.5px;padding:3px 5px}
+.pane.panelClosed .panelDrawer{display:none}
+/* ---------- Flight School guidance ---------- */
+.school-hi{outline:4px solid #ffe14d !important;box-shadow:0 0 0 4px #ffb300, 0 0 26px 10px #ffd23f !important;animation:schoolPulse .55s ease-in-out infinite alternate !important;position:relative;z-index:6;opacity:1 !important}
+.school-hi::after{content:"TAP";position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:3px;background:#ffe14d;color:#111;font-size:10px;font-weight:900;padding:1px 5px;border-radius:5px;border:1.5px solid #b8860b;pointer-events:none;white-space:nowrap;z-index:7}
+.dash .school-hi::after,.panelDrawer .school-hi::after{top:auto;bottom:100%;margin-top:0;margin-bottom:3px}
+@keyframes schoolPulse{from{transform:scale(1)}to{transform:scale(1.12)}}
+body.schooling .school-dim{opacity:.42;filter:saturate(.5)}
 @media (max-height:430px){#mTop h1{font-size:17px}.big{padding:6px 4px;font-size:13px}.sm{padding:5px 4px}.card{min-height:46px}.card .em{font-size:18px}}
 
-#schoolBar{display:none;position:fixed;left:50%;transform:translateX(-50%);top:46px;z-index:34;width:min(720px,96vw);background:#071a2cf0;border:2px solid #ffd23f;border-radius:12px;padding:6px 10px;color:#fff;text-align:center;pointer-events:auto;box-shadow:0 4px 18px #000a}
+#schoolBar{display:none;position:fixed;left:50%;transform:translateX(-50%);top:auto;bottom:calc(29% + 10px);z-index:34;width:min(720px,96vw);background:#071a2cf0;border:2px solid #ffd23f;border-radius:12px;padding:6px 10px;color:#fff;text-align:center;pointer-events:auto;box-shadow:0 4px 18px #000a}
 #schoolTitle{font-weight:900;font-size:13px;color:#ffd23f;letter-spacing:.3px}
 #schoolText{font-size:12px;font-weight:700;margin-top:2px}
 #schoolProg{font-size:12px;font-weight:800;color:#7CFC9A;margin-top:2px}
 #schoolBar button{margin:4px 3px 0;background:#1d4a70;border:1.5px solid #6fb6e8;color:#fff;border-radius:8px;padding:3px 12px;font-weight:800;font-size:11px;pointer-events:auto;touch-action:manipulation}
-.school-hi{outline:3px solid #ffe14d !important;box-shadow:0 0 0 3px #ffe14d, 0 0 18px 6px #ffd23fcc !important;animation:schoolPulse .8s ease-in-out infinite alternate;position:relative;z-index:3}
-@keyframes schoolPulse{from{filter:brightness(1)}to{filter:brightness(1.6)}}
 #schoolGrad{display:none;position:fixed;inset:0;z-index:60;background:#000a;align-items:center;justify-content:center}
 #schoolGrad .box{background:#0d2740;border:3px solid #ffd23f;border-radius:16px;padding:18px 22px;text-align:center;color:#fff;max-width:92vw}
 #schoolGrad h2{color:#ffd23f;font-size:20px;margin-bottom:6px}

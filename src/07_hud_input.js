@@ -12,6 +12,30 @@ function buildPaneUI(i) {
   let sw = OVERHEAD.map(([k, label, cls]) => '<button class="sw ' + (cls || '') + '" data-sw="' + k + '"><i></i><span>' + label + '</span><small data-st="' + k + '"></small></button>').join('');
   pane.innerHTML = '<canvas class="glass" data-k="glass"></canvas>' + '<div class="overhead">' + sw + '</div>' + '<div class="mission" data-k="mission"></div>' + '<div class="hint" data-k="hint"></div>' + '<div class="toast" data-k="toast"></div>' + '<div class="crashRep" data-k="crash"><h3> CRASH REPORT</h3><div class="d" data-k="crashd"></div><button data-k="respawn"> REPAIR / RESPAWN</button></div>' + '<div class="pname" data-k="pname"></div>' + '<div class="dash"><div class="dwrap">' + '<div class="pnl thrPnl"><div class="pnlT">THROTTLE</div><div class="thrBox"><div class="thr" data-k="thr"><div class="slot"></div><div class="lever" data-k="lever"></div></div>' + '<div class="thrSide"><button class="tb" data-k="thrUp">THROT +</button><button class="tb" data-k="idle">IDLE</button><button class="tb rev" data-k="revbtn">REV</button><button class="tb" data-k="thrDn">THROT −</button></div></div>' + '<div class="pnlT" data-k="thrTxt">THR 0%</div></div>' + '<div class="pnl scrPnl"><div class="annun" data-k="annun">' + ['STALL', 'PULL UP', 'LIMIT', 'GEAR', 'FIRE', 'DOOR', 'BRK', 'HULL'].map((a) => '<div class="an" data-an="' + a + '">' + a + '</div>').join('') + '</div>' + '<div class="screens"><canvas data-k="pfd" width="220" height="170"></canvas><canvas data-k="radar" width="170" height="170"></canvas></div></div>' + '<div class="pnl stickPnl"><div class="pnlT">FLIGHT STICK</div><div class="stickWrap"><div class="stick" data-k="stick"><div class="knob" data-k="knob"></div></div>' + '<div class="yawRow"><button class="tb" data-k="yawL">YAW L</button><button class="tb" data-k="yawR">YAW R</button></div>' + '<div class="lookRow"><button class="tb" data-k="lookL"> LOOK L</button><button class="tb" data-k="lookR">LOOK R </button></div>' + '<div class="lookRow navRow"><button class="tb destb" data-k="destb">DEST DMK</button><button class="tb simr" data-k="simr">SIM RATE 1X</button></div>' + '<div class="lookRow navRow"><button class="tb extb" data-k="extb">EXT CAM: TAIL</button></div>' + '<div class="wpnRow"><button class="tb wpn" data-sw="cannon">CANNON</button><button class="tb wpn" data-sw="missile">MISSILE</button><button class="tb wpn" data-sw="flares">FLARES</button></div></div></div>' + '</div></div>';
   $('hud').appendChild(pane);
+  {
+    // clean layout: primary flight row + PANEL drawer for secondary switches
+    const oh = pane.querySelector('.overhead');
+    const row = document.createElement('div'); row.className = 'primaryRow';
+    const drawer = document.createElement('div'); drawer.className = 'panelDrawer';
+    const mk = (cls, txt, attr) => { const b = document.createElement('button'); b.className = 'sw pb ' + cls; b.innerHTML = '<span>' + txt + '</span><small></small>'; if (attr) for (const k in attr) b.dataset[k] = attr[k]; return b; };
+    const engB = mk('cEng', 'ENG', { prim: 'eng' });
+    const brkB = oh.querySelector('[data-sw="parkBrk"]'); brkB.querySelector('span').textContent = 'BRK';
+    const flapsB = oh.querySelector('[data-sw="flaps"]'), gearB = oh.querySelector('[data-sw="gear"]'), revB = oh.querySelector('[data-sw="rev"]');
+    const extB = pane.querySelector('[data-k="extb"]'); extB.classList.add('sw', 'pb', 'cExt');
+    [brkB, flapsB, gearB, revB].forEach((b) => b.classList.add('pb'));
+    const panelB = mk('cPanel', 'PANEL', { prim: 'panel' });
+    [engB, brkB, flapsB, gearB, revB, extB, panelB].forEach((b) => row.appendChild(b));
+    while (oh.firstChild) drawer.appendChild(oh.firstChild);
+    drawer.appendChild(pane.querySelector('[data-k="destb"]')); drawer.appendChild(pane.querySelector('[data-k="simr"]'));
+    oh.appendChild(row); oh.appendChild(drawer);
+    pane.classList.add('panelClosed');
+    const setOpen = (open) => { pane.classList.toggle('panelClosed', !open); pane.dataset.panelManual = open ? '1' : '0'; layoutPanes(); };
+    panelB.addEventListener('pointerdown', (e) => { e.preventDefault(); audioInit(); setOpen(pane.classList.contains('panelClosed')); });
+    engB.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); audioInit(); const p = G_.players[i]; if (!p) return;
+      const both = p.sys.eng1 && p.sys.eng2; p.sys.eng1 = !both; p.sys.eng2 = !both;
+    });
+  }
   const ui = { pane, q: (k) => pane.querySelector('[data-k="' + k + '"]'), glassDmg: 0, btns: {} };
   pane.querySelectorAll('[data-sw]').forEach((b) => {
     const k = b.dataset.sw;
@@ -31,7 +55,7 @@ function buildPaneUI(i) {
   const setThr = (e) => {
     const r = thr.getBoundingClientRect(); const f = 1 - (e.clientY - r.top - 8) / Math.max(1, r.height - 16);
     const p = G_.players[i]; if (!p) return;
-    p.throttle = clamp(f, 0, 1);
+    p.thrCmd = clamp(f, 0, 1); if (p.throttle == null) p.throttle = p.thrCmd;
   };
   thr.addEventListener('pointerdown', (e) => { e.preventDefault(); tpid = e.pointerId; try { thr.setPointerCapture(e.pointerId); } catch (x) {} audioInit(); setThr(e); });
   thr.addEventListener('pointermove', (e) => { if (tpid !== null && e.pointerId === tpid) setThr(e); });
@@ -44,7 +68,7 @@ function buildPaneUI(i) {
   };
   hold(ui.q('thrUp'), () => { const p = G_.players[i]; if (p) p.input.thrUp = true; }, () => { const p = G_.players[i]; if (p) p.input.thrUp = false; });
   hold(ui.q('thrDn'), () => { const p = G_.players[i]; if (p) p.input.thrDn = true; }, () => { const p = G_.players[i]; if (p) p.input.thrDn = false; });
-  ui.q('idle').addEventListener('pointerdown', (e) => { e.preventDefault(); const p = G_.players[i]; if (p) { p.throttle = 0; p.sys.rev = false; clickSnd(); } });
+  ui.q('idle').addEventListener('pointerdown', (e) => { e.preventDefault(); const p = G_.players[i]; if (p) { p.throttle = 0; p.thrCmd = 0; p.sys.rev = false; clickSnd(); } });
   ui.q('revbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); const p = G_.players[i]; if (p) toggleSwitch(p, 'rev'); });
   hold(ui.q('yawL'), () => { const p = G_.players[i]; if (p) p.input.yawL = true; }, () => { const p = G_.players[i]; if (p) p.input.yawL = false; });
   hold(ui.q('yawR'), () => { const p = G_.players[i]; if (p) p.input.yawR = true; }, () => { const p = G_.players[i]; if (p) p.input.yawR = false; });
@@ -59,7 +83,7 @@ function buildPaneUI(i) {
     const r = stick.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2; const R = r.width * 0.36;
     let dx = (e.clientX - cx) / R, dy = (e.clientY - cy) / R; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
     knob.style.transform = 'translate(' + (dx * R) + 'px,' + (dy * R) + 'px)';
-    const p = G_.players[i]; if (p) { p.input.sx = Math.abs(dx) < 0.08 ? 0 : dx; p.input.sy = Math.abs(dy) < 0.08 ? 0 : dy; }
+    const p = G_.players[i]; if (p) { p.input.sx = dx; p.input.sy = dy; p.input.stickActive = true; } /* deadzone and curve applied in physics (shapeAxis) */
   };
   const send = (e) => { if (spid === null || e.pointerId !== spid) return; spid = null; knob.style.transform = ''; const p = G_.players[i]; if (p) { p.input.sx = 0; p.input.sy = 0; } };
   stick.addEventListener('pointerdown', (e) => { e.preventDefault(); if (spid !== null) return; spid = e.pointerId; try { stick.setPointerCapture(e.pointerId); } catch (x) {} audioInit(); upd(e); });
@@ -272,6 +296,8 @@ function updateHUD() {
       const sm = b.querySelector('small'); if (sm) sm.textContent = st;
     });
     ui.q('revbtn').classList.toggle('on', s.rev);
+    { const eb = ui.pane.querySelector('[data-prim="eng"]'); if (eb) { const on = s.eng1 && s.eng2; eb.classList.toggle('on', on); eb.querySelector('small').textContent = on ? 'ON' : (s.eng1 || s.eng2 ? '1 ENG' : 'OFF'); }
+      const pb = ui.pane.querySelector('[data-prim="panel"]'); if (pb) { pb.classList.toggle('on', !ui.pane.classList.contains('panelClosed')); pb.querySelector('small').textContent = ui.pane.classList.contains('panelClosed') ? 'OPEN' : 'CLOSE'; } }
     { const di = destInfo(p); ui.q('destb').textContent = 'DEST ' + di.a.code; ui.q('simr').textContent = 'SIM RATE ' + (G_.simRate || 1) + 'X'; }
     ui.q('extb').textContent = 'EXT CAM: ' + G_.extCam.toUpperCase();
     // lever
