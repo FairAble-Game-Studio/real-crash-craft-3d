@@ -118,6 +118,7 @@ function frame(now) {
     netBroadcastState(dt);
     for (let i = 0; i < G_.players.length; i++) { const p = G_.players[i]; engineSound(i, p.alive && p.sys.batt ? (p.n1 + p.n1b) / 2 : 0, p.vel.length()); }
   } else { for (let i = 0; i < 2; i++) engineSound(i, 0, 0); }
+    cockpitAudioUpdate(dt);
   stepFx(dt);
   const bl = (Math.sin(performance.now() * 0.006) > 0) ? 1 : 0.25;
   for (const b of beacons) { b.userData.halo.material.opacity = 0.75 * bl; }

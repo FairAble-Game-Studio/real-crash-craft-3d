@@ -1137,7 +1137,7 @@ function updateControlSurfaces(p, dt) {
   const braking = s.airbrake || (p.onGround && (s.rev || s.parkBrk) && p.vel.length() > 1) || (!p.onGround && s.rev);
   const spoilT = braking ? 48 * Math.PI / 180 : 0;
   const yawIn = (I.yawR ? 1 : 0) - (I.yawL ? 1 : 0);
-  const rudT = -yawIn * 28 * Math.PI / 180;
+  const rudT = yawIn * 28 * Math.PI / 180; // YAW L deflects the rudder trailing edge LEFT
   const rollIn = clamp((I.rollR ? 1 : 0) - (I.rollL ? 1 : 0) + (I.sx || 0), -1, 1);
   const pitchIn = clamp((I.pitchUp ? 1 : 0) - (I.pitchDn ? 1 : 0) - (I.sy || 0), -1, 1);
   a.flap += (flapT - a.flap) * k; a.spoil += (spoilT - a.spoil) * Math.min(1, dt * 6);
@@ -1217,6 +1217,8 @@ function resetPlayer(p, full) {
 function restorePartsVisual(p) {
   const P = p.model.userData.parts; for (const k in P) { P[k].visible = true; P[k].rotation.set(0, 0, 0); P[k].position.set(0, 0, 0); }
 }
+// rotation speed V_R: about 68% of the craft top speed, kept in a realistic 140-200 km/h band; flaps lower it ~10%
+function rotationSpeed(C, flaps) { let vr = clamp(C.vmax * 0.68, 39, 56); if (flaps > 0) vr *= 0.9; return vr; }
 function hint(p, msg, t) { p.hint = msg; p.hintT = t || 2.2; }
 
 // gentle manual control curve: 8% deadzone, then a soft quadratic response so small finger moves do not jerk the plane
@@ -1226,7 +1228,8 @@ function shapeAxis(x) {
   const t = (a - 0.08) / 0.92;
   return Math.sign(x) * (0.35 * t + 0.65 * t * t);
 }
-const fwdOf = (yaw) => new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
+// visual nose & cockpit camera look along (-sin yaw, 0, -cos yaw): positive yaw turns the nose LEFT
+const fwdOf = (yaw) => new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
 const engCount = (p) => (p.sys.eng1 && p.n1 > 0.05 ? 1 : 0) + (p.sys.eng2 && p.n1b > 0.05 ? 1 : 0);
 
 // ---------------- switches ----------------
@@ -1298,7 +1301,7 @@ function stepPlayer(p, dt) {
   // ---- stick input
   let pitchIn = (I.pitchUp ? 1 : 0) - (I.pitchDn ? 1 : 0) - shapeAxis(I.sy); // stick up on screen = sy negative = pull = pitch up
   let rollIn = (I.rollR ? 1 : 0) - (I.rollL ? 1 : 0) + shapeAxis(I.sx);
-  const yawIn = shapeAxis((I.yawR ? 1 : 0) - (I.yawL ? 1 : 0));
+  const yawIn = shapeAxis((I.yawL ? 1 : 0) - (I.yawR ? 1 : 0)); // +1 = turn LEFT (positive yaw swings the nose left)
   pitchIn = clamp(pitchIn, -1, 1); rollIn = clamp(rollIn, -1, 1);
   p.stickP += (pitchIn - p.stickP) * Math.min(1, dt * 5);
   p.stickR += (rollIn - p.stickR) * Math.min(1, dt * 5);
@@ -1337,7 +1340,7 @@ function stepPlayer(p, dt) {
       if (power < 0.02 && !s.rev && h < 0.3) { p.vel.x = 0; p.vel.z = 0; }
     }
     // nose-wheel / rudder steering on the ground
-    const steer = clamp(yawIn + rollIn * 0.45, -1, 1);
+    const steer = clamp(yawIn - rollIn * 0.45, -1, 1); // stick right (rollIn > 0) steers RIGHT
     const gh = Math.hypot(p.vel.x, p.vel.z);
     // gentle, predictable nose-wheel steering: slower at high speed so the plane does not spin out on the runway
     if (!s.parkBrk) p.yaw = wrapPi(p.yaw + steer * C.turn * 0.3 * clamp(gh / 8, 0, 1) * (1 - 0.45 * clamp(gh / 40, 0, 1)) * Math.sign(fwdSpeed || 1) * dt * 1.2);
@@ -1346,15 +1349,31 @@ function stepPlayer(p, dt) {
     p.vel.x = f2.x * along; p.vel.z = f2.z * along;
     // belly scrape if gear up
     if (!s.gear && gh > 2) { p.bellyScrape = true; p.hull -= dt * 2.5 * p.hullMax / 100 / C.armor; p.scrapeT -= dt; if (p.scrapeT <= 0) { p.scrapeT = 0.12; burst(p.pos.clone().add(new THREE.Vector3(0, 0.3, 0)), 0xffc040, 4, 10, 0.5); SND.scrape(); } p.vel.x *= Math.exp(-1.5 * dt); p.vel.z *= Math.exp(-1.5 * dt); if (p.hull <= 0) { p.hull = 0; destroyCraft(p, { v: gh, kmh: Math.round(gh * 3.6), g: 3, level: 'hard', what: 'belly', side: 'bottom' }, p.pos); return; } }
-    // rotation & lift-off
-    const vr = 24 / Math.sqrt(C.lift) * (s.flaps > 0 ? 0.85 : 1);
+    // rotation & lift-off: NO auto-lift. The aircraft stays on its wheels and rolls down the runway
+    // until it reaches rotation speed (V_R); only then does pulling the stick back rotate the nose and let the wings lift it off.
+    const vr = rotationSpeed(C, s.flaps);
+    const vNat = vr * 1.22; // natural wing lift-off speed with flaps if the pilot never pulls
     const wantRotate = pitchIn > 0.18; // manual rotation only: the pilot pulls the stick back
-    // gentle nose-up rotation proportional to how far the stick is pulled
-    p.pitch += ((wantRotate ? 0.07 + 0.06 * clamp(pitchIn, 0, 1) : 0) - p.pitch) * Math.min(1, dt * 1.8);
-    if (along > vr && wantRotate && s.gear) {
-      p.onGround = false; p.wasAir = true; p.vel.y = 1.2; p.pitch = Math.max(p.pitch, 0.08); toast(p, ' TAKEOFF! Speed ' + Math.round(along * 3.6) + ' km/h', 1.8);
+    const pullAmt = clamp(pitchIn, 0, 1);
+    let tgtPitch = 0;
+    if (wantRotate && along > vr * 0.7) {
+      // below V_R the nose can only lift a tiny bit (nose-wheel stays loaded); at/above V_R it rotates up smoothly
+      const pre = clamp((along - vr * 0.7) / (vr * 0.3), 0, 1);
+      tgtPitch = along < vr ? 0.03 * pre * pullAmt : (0.05 + 0.11 * pullAmt) * clamp(0.6 + 0.4 * (along - vr) / (vr * 0.2), 0, 1);
+    } else if (!wantRotate && s.flaps > 0 && along > vr) {
+      tgtPitch = 0.07 * clamp((along - vr) / (vNat - vr), 0, 1); // flaps: nose gently rises as wing lift builds
+    }
+    p.pitch += (tgtPitch - p.pitch) * Math.min(1, dt * 1.8);
+    if (pitchIn < -0.1) p.pitch += (0 - p.pitch) * Math.min(1, dt * 3);
+    p.pitch = clamp(p.pitch, -0.03, 0.18);
+    const liftReady = s.gear && ((along >= vr && wantRotate && p.pitch > 0.045) || (s.flaps > 0 && along >= vNat && p.pitch > 0.03));
+    if (liftReady) {
+      // smooth lift-off: vertical speed starts from the flight-path angle only (no vertical pop)
+      p.onGround = false; p.wasAir = true; p.vel.y = Math.max(0, along * Math.sin(Math.max(0, p.pitch)) * 0.35);
+      toast(p, 'TAKEOFF! Speed ' + Math.round(along * 3.6) + ' km/h', 1.8);
       if (G_.tutorial) tutEvent('takeoff');
-    } else if (along > vr * 0.8 && wantRotate && !s.gear && !p.hint) hint(p, 'GEAR UP — LOWER GEAR? (gear is up)', 0.3);
+    } else if (along > vr * 0.8 && wantRotate && !s.gear && !p.hint) hint(p, 'GEAR UP - LOWER GEAR? (gear is up)', 0.3);
+    else if (p.onGround && wantRotate && along > 5 && along < vr && !p.hint) hint(p, 'KEEP ROLLING - ROTATE AT ' + Math.round(vr * 3.6) + ' KM/H', 0.3);
     p.roll += (0 - p.roll) * Math.min(1, dt * 4);
     if (p.onGround) { p.vel.y = 0; p.pos.y = 0; }
   } else {
@@ -1377,7 +1396,7 @@ function stepPlayer(p, dt) {
 
     // ---- bank-to-turn: yaw rate from bank angle and speed
     const vTurn = Math.max(spd, 6);
-    let yawRate = G * Math.tan(clamp(p.roll, -1.25, 1.25)) / vTurn * Math.cos(p.pitch);
+    let yawRate = -G * Math.tan(clamp(p.roll, -1.25, 1.25)) / vTurn * Math.cos(p.pitch); // right bank (roll > 0) turns RIGHT (yaw decreases)
     yawRate = clamp(yawRate, -0.6, 0.6);
     p.yaw = wrapPi(p.yaw + yawRate * dt);
     p.angVel.yaw = yawRate;
@@ -2008,7 +2027,7 @@ const OVERHEAD = [
 function buildPaneUI(i) {
   const pane = document.createElement('div'); pane.className = 'pane'; pane.id = 'pane' + i;
   let sw = OVERHEAD.map(([k, label, cls]) => '<button class="sw ' + (cls || '') + '" data-sw="' + k + '"><i></i><span>' + label + '</span><small data-st="' + k + '"></small></button>').join('');
-  pane.innerHTML = '<canvas class="glass" data-k="glass"></canvas>' + '<div class="overhead">' + sw + '</div>' + '<div class="mission" data-k="mission"></div>' + '<div class="hint" data-k="hint"></div>' + '<div class="toast" data-k="toast"></div>' + '<div class="crashRep" data-k="crash"><h3> CRASH REPORT</h3><div class="d" data-k="crashd"></div><button data-k="respawn"> REPAIR / RESPAWN</button></div>' + '<div class="pname" data-k="pname"></div>' + '<div class="dash"><div class="dwrap">' + '<div class="pnl thrPnl"><div class="pnlT">THROTTLE</div><div class="thrBox"><div class="thr" data-k="thr"><div class="slot"></div><div class="lever" data-k="lever"></div></div>' + '<div class="thrSide"><button class="tb" data-k="thrUp">THROT +</button><button class="tb" data-k="idle">IDLE</button><button class="tb rev" data-k="revbtn">REV</button><button class="tb" data-k="thrDn">THROT −</button></div></div>' + '<div class="pnlT" data-k="thrTxt">THR 0%</div></div>' + '<div class="pnl scrPnl"><div class="annun" data-k="annun">' + ['STALL', 'PULL UP', 'LIMIT', 'GEAR', 'FIRE', 'DOOR', 'BRK', 'HULL'].map((a) => '<div class="an" data-an="' + a + '">' + a + '</div>').join('') + '</div>' + '<div class="screens"><canvas data-k="pfd" width="220" height="170"></canvas><canvas data-k="radar" width="170" height="170"></canvas></div></div>' + '<div class="pnl stickPnl"><div class="pnlT">FLIGHT STICK</div><div class="stickWrap"><div class="stick" data-k="stick"><div class="knob" data-k="knob"></div></div>' + '<div class="yawRow"><button class="tb" data-k="yawL">YAW L</button><button class="tb" data-k="yawR">YAW R</button></div>' + '<div class="lookRow"><button class="tb" data-k="lookL"> LOOK L</button><button class="tb" data-k="lookR">LOOK R </button></div>' + '<div class="lookRow navRow"><button class="tb destb" data-k="destb">DEST DMK</button><button class="tb simr" data-k="simr">SIM RATE 1X</button></div>' + '<div class="lookRow navRow"><button class="tb extb" data-k="extb">EXT CAM: TAIL</button></div>' + '<div class="wpnRow"><button class="tb wpn" data-sw="cannon">CANNON</button><button class="tb wpn" data-sw="missile">MISSILE</button><button class="tb wpn" data-sw="flares">FLARES</button></div></div></div>' + '</div></div>';
+  pane.innerHTML = '<canvas class="glass" data-k="glass"></canvas>' + '<div class="overhead">' + sw + '</div>' + '<div class="mission" data-k="mission"></div>' + '<div class="hint" data-k="hint"></div>' + '<div class="toast" data-k="toast"></div>' + '<div class="crashRep" data-k="crash"><h3> CRASH REPORT</h3><div class="d" data-k="crashd"></div><button data-k="respawn"> REPAIR / RESPAWN</button></div>' + '<div class="pname" data-k="pname"></div>' + '<div class="dash"><div class="dwrap">' + '<div class="pnl thrPnl"><div class="pnlT">THROTTLE</div><div class="thrBox"><div class="thr" data-k="thr"><div class="slot"></div><div class="lever" data-k="lever"></div></div>' + '<div class="thrSide"><button class="tb" data-k="thrUp">THROT +</button><button class="tb" data-k="idle">IDLE</button><button class="tb rev" data-k="revbtn">REV</button><button class="tb" data-k="thrDn">THROT −</button></div></div>' + '<div class="pnlT" data-k="thrTxt">THR 0%</div></div>' + '<div class="pnl scrPnl"><div class="annun" data-k="annun">' + ['STALL', 'PULL UP', 'TERRAIN', 'OVERSPEED', 'LIMIT', 'GEAR', 'FIRE', 'DOOR', 'BRK', 'HULL'].map((a) => '<div class="an" data-an="' + a + '">' + a + '</div>').join('') + '</div>' + '<div class="screens"><canvas data-k="pfd" width="220" height="170"></canvas><canvas data-k="radar" width="170" height="170"></canvas></div></div>' + '<div class="pnl stickPnl"><div class="pnlT">FLIGHT STICK</div><div class="stickWrap"><div class="stick" data-k="stick"><div class="knob" data-k="knob"></div></div>' + '<div class="yawRow"><button class="tb" data-k="yawL">YAW L</button><button class="tb" data-k="yawR">YAW R</button></div>' + '<div class="lookRow"><button class="tb" data-k="lookL"> LOOK L</button><button class="tb" data-k="lookR">LOOK R </button></div>' + '<div class="lookRow navRow"><button class="tb destb" data-k="destb">DEST DMK</button><button class="tb simr" data-k="simr">SIM RATE 1X</button></div>' + '<div class="lookRow navRow"><button class="tb extb" data-k="extb">EXT CAM: TAIL</button></div>' + '<div class="wpnRow"><button class="tb wpn" data-sw="cannon">CANNON</button><button class="tb wpn" data-sw="missile">MISSILE</button><button class="tb wpn" data-sw="flares">FLARES</button></div></div></div>' + '</div></div>';
   $('hud').appendChild(pane);
   {
     // clean layout: primary flight row + PANEL drawer for secondary switches
@@ -2025,6 +2044,7 @@ function buildPaneUI(i) {
     [engB, brkB, flapsB, gearB, revB, extB, panelB].forEach((b) => row.appendChild(b));
     while (oh.firstChild) drawer.appendChild(oh.firstChild);
     drawer.appendChild(pane.querySelector('[data-k="destb"]')); drawer.appendChild(pane.querySelector('[data-k="simr"]'));
+    { const sb = document.createElement('button'); sb.className = 'sw'; sb.dataset.k = 'sndb'; sb.innerHTML = '<span>' + (CA.muted ? 'SOUND: OFF' : 'SOUND: ON') + '</span><small></small>'; sb.addEventListener('pointerdown', (e) => { e.preventDefault(); cockpitAudioToggleMute(); }); drawer.appendChild(sb); }
     oh.appendChild(row); oh.appendChild(drawer);
     pane.classList.add('panelClosed');
     const setOpen = (open) => { pane.classList.toggle('panelClosed', !open); pane.dataset.panelManual = open ? '1' : '0'; layoutPanes(); };
@@ -2185,7 +2205,7 @@ function drawPFD(ui, p) {
   // tapes
   const spd = Math.round(p.spd * 3.6);
   g.fillStyle = '#7CFC9A'; g.font = 'bold 11px monospace'; g.textAlign = 'left';
-  const hdg = Math.round(((p.yaw * 180 / Math.PI) % 360 + 360) % 360);
+  const hdg = Math.round(((-p.yaw * 180 / Math.PI) % 360 + 360) % 360); // right turn = heading increases
   const col = W * 0.68;
   const lines = [
     ['IAS', spd + ' km/h'], ['ALT', Math.round(p.pos.y) + ' m'], ['V/S', (p.onGround ? 0 : p.vel.y).toFixed(1) + ' m/s'], ['HDG', String(hdg).padStart(3, '0') + '°'],
@@ -2208,7 +2228,7 @@ function drawRadar(ui, p) {
   if (di.dist < 60000) range = Math.max(6000, di.dist * 1.2);
   const S = RR / range;
   g.save(); g.beginPath(); g.arc(cx, cy, RR + 2, 0, 7); g.clip();
-  g.translate(cx, cy); g.rotate(p.yaw); // heading up
+  g.translate(cx, cy); g.rotate(-p.yaw); // heading up
   g.strokeStyle = '#1f7a4a'; g.lineWidth = 1;
   for (let k = 1; k <= 3; k++) { g.beginPath(); g.arc(0, 0, RR * k / 3, 0, Math.PI * 2); g.stroke(); }
   g.font = 'bold 9px sans-serif'; g.textAlign = 'center';
@@ -2306,8 +2326,10 @@ function updateHUD() {
     const fwd = fwdOf(p.yaw); const closing = p.vel.x * fwd.x + p.vel.z * fwd.z;
     const wd = p.wallDist == null ? 999 : p.wallDist;
     const A = {
-      STALL: p.stall && !p.onGround ? 'r' : '',
-      'PULL UP': !p.onGround && p.vel.y < -6 && p.pos.y < 45 ? 'r' : '',
+      STALL: p.stall && !p.onGround && p.wasAir ? 'r' : '',
+      'PULL UP': p.gpws === 'PULL UP' ? 'r' : '',
+      TERRAIN: p.gpws === 'TERRAIN' ? 'r' : '',
+      OVERSPEED: p.overspeed ? 'r' : '',
       LIMIT: Math.hypot(p.pos.x, p.pos.z) > 16000000 ? 'r' : '',
       GEAR: !s.gear && (p.pos.y < 40) ? 'a' : (s.gear ? 'g' : ''),
       FIRE: s.fire ? 'r' : '',
@@ -2692,6 +2714,155 @@ function renderExtCam(i) {
 $('extcamBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); cycleExtCam(); $('extcamBtn').textContent = 'EXT CAM: ' + G_.extCam.toUpperCase(); });
 
 
+// ===================== COCKPIT AUDIO & WARNING SOUNDS (100% offline WebAudio synth) =====================
+// Layered engine (turbine whine + exhaust roar), runway tire rumble + seam thumps, touchdown screech,
+// thrust reverser roar, stall horn, GPWS "whoop whoop", overspeed clacker. No external files.
+const CA = { ready: false, muted: false, noise: null, eng: null, roll: null, rev: null, warn: { stall: false, gpws: '', over: false }, t: {}, seam: 0, wasGround: true, lastLandT: -1, voice: {} };
+try { CA.muted = localStorage.getItem('realcraft_mute') === '1'; } catch (e) {}
+function caNoise() {
+  const c = AU.ctx; if (CA.noise) return CA.noise;
+  const n = Math.floor(c.sampleRate * 2), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+  let last = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = w * 0.6 + last * 2.2; }
+  CA.noise = b; return b;
+}
+function caLoop(filterType, freq, q) {
+  const c = AU.ctx, s = c.createBufferSource(); s.buffer = caNoise(); s.loop = true;
+  const f = c.createBiquadFilter(); f.type = filterType; f.frequency.value = freq; if (q) f.Q.value = q;
+  const g = c.createGain(); g.gain.value = 0;
+  s.connect(f); f.connect(g); g.connect(AU.master); s.start();
+  return { s, f, g };
+}
+function cockpitAudioInit() {
+  try {
+    audioInit();
+    if (!AU.ctx || CA.ready) return;
+    const c = AU.ctx;
+    // engine: turbine whine (two high tones) + exhaust roar (low-passed noise) + rumble
+    const whine = c.createOscillator(); whine.type = 'sawtooth';
+    const whine2 = c.createOscillator(); whine2.type = 'sine';
+    const wf = c.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 1800; wf.Q.value = 1.2;
+    const wg = c.createGain(); wg.gain.value = 0;
+    whine.connect(wf); whine2.connect(wf); wf.connect(wg); wg.connect(AU.master); whine.start(); whine2.start();
+    const roar = caLoop('lowpass', 300);
+    const rumble = c.createOscillator(); rumble.type = 'triangle'; const rg = c.createGain(); rg.gain.value = 0;
+    rumble.connect(rg); rg.connect(AU.master); rumble.start();
+    CA.eng = { whine, whine2, wf, wg, roar, rumble, rg };
+    CA.roll = caLoop('lowpass', 220);
+    CA.rev = caLoop('bandpass', 900, 0.7);
+    CA.ready = true;
+    cockpitAudioApplyMute();
+  } catch (e) { CA.ready = false; }
+}
+function cockpitAudioApplyMute() {
+  try { if (AU.master) AU.master.gain.setTargetAtTime(CA.muted ? 0 : 0.5, AU.ctx.currentTime, 0.02); } catch (e) {}
+  document.querySelectorAll('[data-k="sndb"]').forEach((b) => { b.textContent = CA.muted ? 'SOUND: OFF' : 'SOUND: ON'; });
+}
+function cockpitAudioToggleMute() { CA.muted = !CA.muted; try { localStorage.setItem('realcraft_mute', CA.muted ? '1' : '0'); } catch (e) {} cockpitAudioInit(); cockpitAudioApplyMute(); }
+function caBurst(dur, f0, f1, vol, type, delay) { try { if (AU.ctx && !CA.muted) sndNoise(dur, f0, f1, vol, type); } catch (e) {} }
+function caTone(f0, f1, dur, vol, type, delay) { try { if (AU.ctx && !CA.muted) sndTone(f0, f1, dur, vol, type, delay); } catch (e) {} }
+function caSpeak(text) {
+  try {
+    if (CA.muted || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    const now = performance.now(); if (CA.voice[text] && now - CA.voice[text] < 4000) return; CA.voice[text] = now;
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = 1.15; u.volume = 0.9;
+    window.speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function caTouchdown(vImpact) {
+  // tire screech + heavy gear thump
+  caBurst(0.55, 3800, 1600, 0.35, 'bandpass');
+  caTone(95, 38, 0.35, 0.55, 'sine');
+  caBurst(0.3, 500, 90, 0.45, 'lowpass');
+  if (vImpact > 6) caTone(70, 30, 0.5, 0.5, 'triangle');
+}
+function cockpitAudioUpdate(dt) {
+  try {
+    if (!AU.ctx) return;
+    if (!CA.ready) cockpitAudioInit();
+    if (!CA.ready) return;
+    const c = AU.ctx, t = c.currentTime;
+    const p = G_.players[0];
+    const active = !!(p && G_.running && !G_.paused);
+    const s = p ? p.sys : null;
+    // ---- engine
+    const e = CA.eng;
+    let n1 = 0, running = 0;
+    if (active && p.alive) {
+      const a = s.eng1 && s.batt ? p.n1 : 0, b = s.eng2 && s.batt ? p.n1b : 0;
+      running = (s.eng1 && s.batt ? 1 : 0) + (s.eng2 && s.batt ? 1 : 0);
+      n1 = running ? (a + b) / running : 0;
+    }
+    const prop = p && (p.C.eng === 'prop2' || p.C.eng === 'rotor' || p.C.eng === 'tandem');
+    const ab = active && s.ab && n1 > 0.5 ? 1 : 0;
+    const whineF = (prop ? 180 : 700) + n1 * (prop ? 420 : 2600) + ab * 300;
+    e.whine.frequency.setTargetAtTime(whineF, t, 0.12); e.whine2.frequency.setTargetAtTime(whineF * 1.5, t, 0.12);
+    e.wf.frequency.setTargetAtTime(whineF, t, 0.12);
+    e.wg.gain.setTargetAtTime(running ? (prop ? 0.012 : 0.006 + n1 * 0.022) : 0, t, 0.15);
+    e.roar.f.frequency.setTargetAtTime(160 + n1 * 520 + ab * 400, t, 0.15);
+    e.roar.g.gain.setTargetAtTime(running ? 0.05 + Math.pow(n1, 1.6) * 0.42 + ab * 0.2 + running * 0.01 : 0, t, 0.15);
+    e.rumble.frequency.setTargetAtTime(28 + n1 * 50, t, 0.15);
+    e.rg.gain.setTargetAtTime(running ? 0.03 + n1 * 0.12 : 0, t, 0.15);
+    // ---- runway roll rumble + seam thumps
+    const gs = p ? Math.hypot(p.vel.x, p.vel.z) : 0;
+    const rolling = active && p.alive && p.onGround && gs > 0.6;
+    CA.roll.g.gain.setTargetAtTime(rolling ? Math.min(0.32, 0.03 + gs * 0.006) : 0, t, 0.08);
+    CA.roll.f.frequency.setTargetAtTime(140 + Math.min(gs, 80) * 4, t, 0.1);
+    if (rolling) {
+      CA.seam += gs * dt;
+      if (CA.seam > 30) { CA.seam -= 30; const v = Math.min(0.35, 0.06 + gs * 0.004); caBurst(0.09, 260, 70, v, 'lowpass'); caTone(80, 45, 0.08, v * 0.8, 'sine'); }
+    }
+    // ---- thrust reverser
+    const revOn = active && p.alive && s.rev && p.onGround && (gs > 1 || p.throttle > 0.1);
+    CA.rev.g.gain.setTargetAtTime(revOn ? 0.22 + n1 * 0.25 : 0, t, 0.12);
+    CA.rev.f.frequency.setTargetAtTime(700 + n1 * 900, t, 0.12);
+    // ---- touchdown
+    if (p) {
+      if (p.lastLand && p.lastLand.t !== CA.lastLandT) { CA.lastLandT = p.lastLand.t; if (active && p.wasAir === false) caTouchdown(p.lastLand.v || 0); }
+      CA.wasGround = p.onGround;
+    }
+    // ---- warnings
+    let stall = false, gpws = '', over = false;
+    if (active && p.alive && !p.onGround && p.wasAir) {
+      const C = p.C, spd = p.vel.length();
+      const stallSpd = 19 / Math.sqrt(C.lift) * (1 - 0.12 * s.flaps);
+      stall = !!p.stall || (spd < stallSpd * 1.02 && spd > 0.5);
+      const vmax = C.vmax * (s.ab ? 1.25 : 1);
+      over = spd > vmax * 0.92;
+      const sink = -p.vel.y, alt = p.pos.y;
+      if (alt < 300 && sink > 9) gpws = 'PULL UP';
+      else if (alt < 150 && sink > 5) gpws = 'PULL UP';
+      else if (!s.gear && alt < 120 && p.vel.y < 1 && spd > 10) gpws = 'TERRAIN';
+      else if (alt < 60 && sink > 3) gpws = 'PULL UP';
+    }
+    if (p) { p.gpws = gpws; p.overspeed = over; if (stall && !p.onGround) p.stall = true; }
+    const W = CA.warn;
+    // stall horn: rapid pulsing horn + stick shaker buzz
+    if (stall) {
+      CA.t.stall = (CA.t.stall || 0) - dt;
+      if (CA.t.stall <= 0) { CA.t.stall = 0.16; caTone(1250, 1250, 0.09, 0.16, 'square'); caTone(90, 70, 0.1, 0.25, 'sawtooth'); }
+      if (!W.stall) caSpeak('STALL');
+    }
+    W.stall = stall;
+    // GPWS whoop whoop
+    if (gpws) {
+      CA.t.gpws = (CA.t.gpws || 0) - dt;
+      if (CA.t.gpws <= 0) {
+        CA.t.gpws = 1.25;
+        caTone(700, 1500, 0.32, 0.22, 'sine'); caTone(700, 1500, 0.32, 0.22, 'sine', 0.42);
+        caSpeak(gpws);
+      }
+    } else CA.t.gpws = 0;
+    W.gpws = gpws;
+    // overspeed clacker
+    if (over) {
+      CA.t.over = (CA.t.over || 0) - dt;
+      if (CA.t.over <= 0) { CA.t.over = 0.07; caBurst(0.035, 2500, 1800, 0.3, 'bandpass'); caTone(1800, 900, 0.03, 0.08, 'square'); }
+    }
+    W.over = over;
+  } catch (e) { /* audio must never break the game */ }
+}
+
+
 // ===================== ONLINE (Supabase Realtime Broadcast) =====================
 const SB_HOST = 'gnekmucmrbhgroogcask.supabase.co', SB_KEY = 'sb_publishable_rz5UJIdh7vr_IALCYRppHQ_Bpcrj27j';
 const NET = { ws: null, code: null, id: 'c' + Math.random().toString(36).slice(2, 10), isHost: false, joined: false, ref: 0, joinRef: null, hb: null, ros: [], want: false, retry: 0, slot: -1, cb: null, started: false, cfg: null, lastRx: 0, helloT: null, wd: null };
@@ -2893,8 +3064,8 @@ const SCHOOL_STEPS = [
   { title: 'TAKEOFF FLAPS', text: 'Press FLAPS to set FLAPS 1. Flaps add lift so you can take off at a lower speed. Watch them droop on the EXT CAM.', hi: () => ['flaps'], prog: (p) => 'FLAPS: ' + p.sys.flaps + ' / 1', ok: (p) => p.sys.flaps >= 1, cam: 'wing' },
   { title: 'RUDDER CHECK', text: 'Press YAW L or YAW R (or Q / E) to turn the tail rudder. Check the rudder movement on EXT CAM: TAIL.', hi: () => ['yawL', 'yawR'], prog: () => 'RUDDER: ' + (SCHOOL.flags.yaw ? 'CHECKED' : 'WAITING'), ok: (p) => !!SCHOOL.flags.yaw, cam: 'tail' },
   { title: 'RELEASE BRAKE', text: 'Turn PARK BRK OFF so the wheels can roll.', hi: () => ['parkBrk'], prog: (p) => 'PARK BRK: ' + (p.sys.parkBrk ? 'SET' : 'OFF'), ok: (p) => !p.sys.parkBrk },
-  { title: 'TAKEOFF ROLL', text: 'Push the THROTTLE lever up to 70% or more to accelerate down RWY 01.', hi: () => ['thr'], prog: (p) => 'THROTTLE: ' + Math.round(p.throttle * 100) + '% / 70%', ok: (p) => p.throttle >= 0.7 && p.vel.length() > 8 },
-  { title: 'ROTATE AND LIFTOFF', text: 'At takeoff speed, pull the FLIGHT STICK BACK (pitch up) to lift the nose, lift off and climb past 20 m.', hi: () => ['stick'], prog: (p) => 'ALT: ' + Math.round(p.pos.y) + 'm / 20m', ok: (p) => !p.onGround && p.pos.y > 20 },
+  { title: 'TAKEOFF ROLL', text: 'Push the THROTTLE lever up to 70% or more and let the plane roll down RWY 01 on its wheels. Keep the stick centered: the plane stays on the runway until it reaches takeoff speed.', hi: () => ['thr'], prog: (p) => 'THROTTLE: ' + Math.round(p.throttle * 100) + '% / 70%', ok: (p) => p.throttle >= 0.7 && p.vel.length() > 8 },
+  { title: 'ROTATE AND LIFTOFF', text: 'Keep rolling until the speed reaches about 150 km/h (V_R). Then pull the FLIGHT STICK BACK (pitch up): the nose rotates up, the wings lift the plane off the runway, and you climb smoothly past 20 m.', hi: () => ['stick'], prog: (p) => 'SPD: ' + Math.round(Math.hypot(p.vel.x, p.vel.z) * 3.6) + ' km/h  V_R: ' + Math.round(rotationSpeed(p.C, p.sys.flaps) * 3.6) + '  ALT: ' + Math.round(p.pos.y) + 'm / 20m', ok: (p) => !p.onGround && p.pos.y > 20 },
   { title: 'CLEAN UP GEAR AND FLAPS', text: 'In flight, retract the landing gear (GEAR UP) and set FLAPS 0 to reduce drag.', hi: (p) => p.sys.gear ? ['gear'] : ['flaps'], prog: (p) => 'GEAR: ' + (p.sys.gear ? 'DN' : 'UP') + '  FLAPS: ' + p.sys.flaps, ok: (p) => !p.sys.gear && p.sys.flaps === 0 && !p.onGround },
   { title: 'BANKED TURN', text: 'Roll the FLIGHT STICK LEFT or RIGHT until the bank is 10 degrees or more. The wings bank and the plane turns. Then roll back to level.', hi: () => ['stick'], prog: (p) => 'BANK: ' + Math.round(Math.abs(p.roll) * 180 / Math.PI) + ' deg / 10 deg' + (SCHOOL.flags.banked ? '  NOW LEVEL: ' + Math.round(Math.abs(p.roll) * 180 / Math.PI) + ' deg' : ''), ok: (p) => { if (Math.abs(p.roll) >= 10 * Math.PI / 180) SCHOOL.flags.banked = true; return SCHOOL.flags.banked && Math.abs(p.roll) < 14 * Math.PI / 180; } },
   { title: 'LANDING CONFIG', text: 'Reduce THROTTLE to 55% or less, lower GEAR DN, and set FLAPS 2 for the landing approach.', hi: (p) => p.throttle > 0.55 ? ['thr'] : p.sys.gear ? (p.sys.flaps < 2 ? ['flaps'] : []) : ['gear'], prog: (p) => 'THROTTLE: ' + Math.round(p.throttle * 100) + '%  GEAR: ' + (p.sys.gear ? 'DN' : 'UP') + '  FLAPS: ' + p.sys.flaps + ' / 2', ok: (p) => p.throttle <= 0.55 && p.sys.gear && p.sys.flaps >= 2 },
@@ -3079,6 +3250,7 @@ function frame(now) {
     netBroadcastState(dt);
     for (let i = 0; i < G_.players.length; i++) { const p = G_.players[i]; engineSound(i, p.alive && p.sys.batt ? (p.n1 + p.n1b) / 2 : 0, p.vel.length()); }
   } else { for (let i = 0; i < 2; i++) engineSound(i, 0, 0); }
+    cockpitAudioUpdate(dt);
   stepFx(dt);
   const bl = (Math.sin(performance.now() * 0.006) > 0) ? 1 : 0.25;
   for (const b of beacons) { b.userData.halo.material.opacity = 0.75 * bl; }

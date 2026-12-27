@@ -253,7 +253,7 @@ function updateControlSurfaces(p, dt) {
   const braking = s.airbrake || (p.onGround && (s.rev || s.parkBrk) && p.vel.length() > 1) || (!p.onGround && s.rev);
   const spoilT = braking ? 48 * Math.PI / 180 : 0;
   const yawIn = (I.yawR ? 1 : 0) - (I.yawL ? 1 : 0);
-  const rudT = -yawIn * 28 * Math.PI / 180;
+  const rudT = yawIn * 28 * Math.PI / 180; // YAW L deflects the rudder trailing edge LEFT
   const rollIn = clamp((I.rollR ? 1 : 0) - (I.rollL ? 1 : 0) + (I.sx || 0), -1, 1);
   const pitchIn = clamp((I.pitchUp ? 1 : 0) - (I.pitchDn ? 1 : 0) - (I.sy || 0), -1, 1);
   a.flap += (flapT - a.flap) * k; a.spoil += (spoilT - a.spoil) * Math.min(1, dt * 6);

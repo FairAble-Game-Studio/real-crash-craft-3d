@@ -10,7 +10,7 @@ const OVERHEAD = [
 function buildPaneUI(i) {
   const pane = document.createElement('div'); pane.className = 'pane'; pane.id = 'pane' + i;
   let sw = OVERHEAD.map(([k, label, cls]) => '<button class="sw ' + (cls || '') + '" data-sw="' + k + '"><i></i><span>' + label + '</span><small data-st="' + k + '"></small></button>').join('');
-  pane.innerHTML = '<canvas class="glass" data-k="glass"></canvas>' + '<div class="overhead">' + sw + '</div>' + '<div class="mission" data-k="mission"></div>' + '<div class="hint" data-k="hint"></div>' + '<div class="toast" data-k="toast"></div>' + '<div class="crashRep" data-k="crash"><h3> CRASH REPORT</h3><div class="d" data-k="crashd"></div><button data-k="respawn"> REPAIR / RESPAWN</button></div>' + '<div class="pname" data-k="pname"></div>' + '<div class="dash"><div class="dwrap">' + '<div class="pnl thrPnl"><div class="pnlT">THROTTLE</div><div class="thrBox"><div class="thr" data-k="thr"><div class="slot"></div><div class="lever" data-k="lever"></div></div>' + '<div class="thrSide"><button class="tb" data-k="thrUp">THROT +</button><button class="tb" data-k="idle">IDLE</button><button class="tb rev" data-k="revbtn">REV</button><button class="tb" data-k="thrDn">THROT −</button></div></div>' + '<div class="pnlT" data-k="thrTxt">THR 0%</div></div>' + '<div class="pnl scrPnl"><div class="annun" data-k="annun">' + ['STALL', 'PULL UP', 'LIMIT', 'GEAR', 'FIRE', 'DOOR', 'BRK', 'HULL'].map((a) => '<div class="an" data-an="' + a + '">' + a + '</div>').join('') + '</div>' + '<div class="screens"><canvas data-k="pfd" width="220" height="170"></canvas><canvas data-k="radar" width="170" height="170"></canvas></div></div>' + '<div class="pnl stickPnl"><div class="pnlT">FLIGHT STICK</div><div class="stickWrap"><div class="stick" data-k="stick"><div class="knob" data-k="knob"></div></div>' + '<div class="yawRow"><button class="tb" data-k="yawL">YAW L</button><button class="tb" data-k="yawR">YAW R</button></div>' + '<div class="lookRow"><button class="tb" data-k="lookL"> LOOK L</button><button class="tb" data-k="lookR">LOOK R </button></div>' + '<div class="lookRow navRow"><button class="tb destb" data-k="destb">DEST DMK</button><button class="tb simr" data-k="simr">SIM RATE 1X</button></div>' + '<div class="lookRow navRow"><button class="tb extb" data-k="extb">EXT CAM: TAIL</button></div>' + '<div class="wpnRow"><button class="tb wpn" data-sw="cannon">CANNON</button><button class="tb wpn" data-sw="missile">MISSILE</button><button class="tb wpn" data-sw="flares">FLARES</button></div></div></div>' + '</div></div>';
+  pane.innerHTML = '<canvas class="glass" data-k="glass"></canvas>' + '<div class="overhead">' + sw + '</div>' + '<div class="mission" data-k="mission"></div>' + '<div class="hint" data-k="hint"></div>' + '<div class="toast" data-k="toast"></div>' + '<div class="crashRep" data-k="crash"><h3> CRASH REPORT</h3><div class="d" data-k="crashd"></div><button data-k="respawn"> REPAIR / RESPAWN</button></div>' + '<div class="pname" data-k="pname"></div>' + '<div class="dash"><div class="dwrap">' + '<div class="pnl thrPnl"><div class="pnlT">THROTTLE</div><div class="thrBox"><div class="thr" data-k="thr"><div class="slot"></div><div class="lever" data-k="lever"></div></div>' + '<div class="thrSide"><button class="tb" data-k="thrUp">THROT +</button><button class="tb" data-k="idle">IDLE</button><button class="tb rev" data-k="revbtn">REV</button><button class="tb" data-k="thrDn">THROT −</button></div></div>' + '<div class="pnlT" data-k="thrTxt">THR 0%</div></div>' + '<div class="pnl scrPnl"><div class="annun" data-k="annun">' + ['STALL', 'PULL UP', 'TERRAIN', 'OVERSPEED', 'LIMIT', 'GEAR', 'FIRE', 'DOOR', 'BRK', 'HULL'].map((a) => '<div class="an" data-an="' + a + '">' + a + '</div>').join('') + '</div>' + '<div class="screens"><canvas data-k="pfd" width="220" height="170"></canvas><canvas data-k="radar" width="170" height="170"></canvas></div></div>' + '<div class="pnl stickPnl"><div class="pnlT">FLIGHT STICK</div><div class="stickWrap"><div class="stick" data-k="stick"><div class="knob" data-k="knob"></div></div>' + '<div class="yawRow"><button class="tb" data-k="yawL">YAW L</button><button class="tb" data-k="yawR">YAW R</button></div>' + '<div class="lookRow"><button class="tb" data-k="lookL"> LOOK L</button><button class="tb" data-k="lookR">LOOK R </button></div>' + '<div class="lookRow navRow"><button class="tb destb" data-k="destb">DEST DMK</button><button class="tb simr" data-k="simr">SIM RATE 1X</button></div>' + '<div class="lookRow navRow"><button class="tb extb" data-k="extb">EXT CAM: TAIL</button></div>' + '<div class="wpnRow"><button class="tb wpn" data-sw="cannon">CANNON</button><button class="tb wpn" data-sw="missile">MISSILE</button><button class="tb wpn" data-sw="flares">FLARES</button></div></div></div>' + '</div></div>';
   $('hud').appendChild(pane);
   {
     // clean layout: primary flight row + PANEL drawer for secondary switches
@@ -27,6 +27,7 @@ function buildPaneUI(i) {
     [engB, brkB, flapsB, gearB, revB, extB, panelB].forEach((b) => row.appendChild(b));
     while (oh.firstChild) drawer.appendChild(oh.firstChild);
     drawer.appendChild(pane.querySelector('[data-k="destb"]')); drawer.appendChild(pane.querySelector('[data-k="simr"]'));
+    { const sb = document.createElement('button'); sb.className = 'sw'; sb.dataset.k = 'sndb'; sb.innerHTML = '<span>' + (CA.muted ? 'SOUND: OFF' : 'SOUND: ON') + '</span><small></small>'; sb.addEventListener('pointerdown', (e) => { e.preventDefault(); cockpitAudioToggleMute(); }); drawer.appendChild(sb); }
     oh.appendChild(row); oh.appendChild(drawer);
     pane.classList.add('panelClosed');
     const setOpen = (open) => { pane.classList.toggle('panelClosed', !open); pane.dataset.panelManual = open ? '1' : '0'; layoutPanes(); };
@@ -187,7 +188,7 @@ function drawPFD(ui, p) {
   // tapes
   const spd = Math.round(p.spd * 3.6);
   g.fillStyle = '#7CFC9A'; g.font = 'bold 11px monospace'; g.textAlign = 'left';
-  const hdg = Math.round(((p.yaw * 180 / Math.PI) % 360 + 360) % 360);
+  const hdg = Math.round(((-p.yaw * 180 / Math.PI) % 360 + 360) % 360); // right turn = heading increases
   const col = W * 0.68;
   const lines = [
     ['IAS', spd + ' km/h'], ['ALT', Math.round(p.pos.y) + ' m'], ['V/S', (p.onGround ? 0 : p.vel.y).toFixed(1) + ' m/s'], ['HDG', String(hdg).padStart(3, '0') + '°'],
@@ -210,7 +211,7 @@ function drawRadar(ui, p) {
   if (di.dist < 60000) range = Math.max(6000, di.dist * 1.2);
   const S = RR / range;
   g.save(); g.beginPath(); g.arc(cx, cy, RR + 2, 0, 7); g.clip();
-  g.translate(cx, cy); g.rotate(p.yaw); // heading up
+  g.translate(cx, cy); g.rotate(-p.yaw); // heading up
   g.strokeStyle = '#1f7a4a'; g.lineWidth = 1;
   for (let k = 1; k <= 3; k++) { g.beginPath(); g.arc(0, 0, RR * k / 3, 0, Math.PI * 2); g.stroke(); }
   g.font = 'bold 9px sans-serif'; g.textAlign = 'center';
@@ -308,8 +309,10 @@ function updateHUD() {
     const fwd = fwdOf(p.yaw); const closing = p.vel.x * fwd.x + p.vel.z * fwd.z;
     const wd = p.wallDist == null ? 999 : p.wallDist;
     const A = {
-      STALL: p.stall && !p.onGround ? 'r' : '',
-      'PULL UP': !p.onGround && p.vel.y < -6 && p.pos.y < 45 ? 'r' : '',
+      STALL: p.stall && !p.onGround && p.wasAir ? 'r' : '',
+      'PULL UP': p.gpws === 'PULL UP' ? 'r' : '',
+      TERRAIN: p.gpws === 'TERRAIN' ? 'r' : '',
+      OVERSPEED: p.overspeed ? 'r' : '',
       LIMIT: Math.hypot(p.pos.x, p.pos.z) > 16000000 ? 'r' : '',
       GEAR: !s.gear && (p.pos.y < 40) ? 'a' : (s.gear ? 'g' : ''),
       FIRE: s.fire ? 'r' : '',

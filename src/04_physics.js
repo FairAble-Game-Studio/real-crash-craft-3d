@@ -55,6 +55,8 @@ function resetPlayer(p, full) {
 function restorePartsVisual(p) {
   const P = p.model.userData.parts; for (const k in P) { P[k].visible = true; P[k].rotation.set(0, 0, 0); P[k].position.set(0, 0, 0); }
 }
+// rotation speed V_R: about 68% of the craft top speed, kept in a realistic 140-200 km/h band; flaps lower it ~10%
+function rotationSpeed(C, flaps) { let vr = clamp(C.vmax * 0.68, 39, 56); if (flaps > 0) vr *= 0.9; return vr; }
 function hint(p, msg, t) { p.hint = msg; p.hintT = t || 2.2; }
 
 // gentle manual control curve: 8% deadzone, then a soft quadratic response so small finger moves do not jerk the plane
@@ -64,7 +66,8 @@ function shapeAxis(x) {
   const t = (a - 0.08) / 0.92;
   return Math.sign(x) * (0.35 * t + 0.65 * t * t);
 }
-const fwdOf = (yaw) => new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
+// visual nose & cockpit camera look along (-sin yaw, 0, -cos yaw): positive yaw turns the nose LEFT
+const fwdOf = (yaw) => new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
 const engCount = (p) => (p.sys.eng1 && p.n1 > 0.05 ? 1 : 0) + (p.sys.eng2 && p.n1b > 0.05 ? 1 : 0);
 
 // ---------------- switches ----------------
@@ -136,7 +139,7 @@ function stepPlayer(p, dt) {
   // ---- stick input
   let pitchIn = (I.pitchUp ? 1 : 0) - (I.pitchDn ? 1 : 0) - shapeAxis(I.sy); // stick up on screen = sy negative = pull = pitch up
   let rollIn = (I.rollR ? 1 : 0) - (I.rollL ? 1 : 0) + shapeAxis(I.sx);
-  const yawIn = shapeAxis((I.yawR ? 1 : 0) - (I.yawL ? 1 : 0));
+  const yawIn = shapeAxis((I.yawL ? 1 : 0) - (I.yawR ? 1 : 0)); // +1 = turn LEFT (positive yaw swings the nose left)
   pitchIn = clamp(pitchIn, -1, 1); rollIn = clamp(rollIn, -1, 1);
   p.stickP += (pitchIn - p.stickP) * Math.min(1, dt * 5);
   p.stickR += (rollIn - p.stickR) * Math.min(1, dt * 5);
@@ -175,7 +178,7 @@ function stepPlayer(p, dt) {
       if (power < 0.02 && !s.rev && h < 0.3) { p.vel.x = 0; p.vel.z = 0; }
     }
     // nose-wheel / rudder steering on the ground
-    const steer = clamp(yawIn + rollIn * 0.45, -1, 1);
+    const steer = clamp(yawIn - rollIn * 0.45, -1, 1); // stick right (rollIn > 0) steers RIGHT
     const gh = Math.hypot(p.vel.x, p.vel.z);
     // gentle, predictable nose-wheel steering: slower at high speed so the plane does not spin out on the runway
     if (!s.parkBrk) p.yaw = wrapPi(p.yaw + steer * C.turn * 0.3 * clamp(gh / 8, 0, 1) * (1 - 0.45 * clamp(gh / 40, 0, 1)) * Math.sign(fwdSpeed || 1) * dt * 1.2);
@@ -184,15 +187,31 @@ function stepPlayer(p, dt) {
     p.vel.x = f2.x * along; p.vel.z = f2.z * along;
     // belly scrape if gear up
     if (!s.gear && gh > 2) { p.bellyScrape = true; p.hull -= dt * 2.5 * p.hullMax / 100 / C.armor; p.scrapeT -= dt; if (p.scrapeT <= 0) { p.scrapeT = 0.12; burst(p.pos.clone().add(new THREE.Vector3(0, 0.3, 0)), 0xffc040, 4, 10, 0.5); SND.scrape(); } p.vel.x *= Math.exp(-1.5 * dt); p.vel.z *= Math.exp(-1.5 * dt); if (p.hull <= 0) { p.hull = 0; destroyCraft(p, { v: gh, kmh: Math.round(gh * 3.6), g: 3, level: 'hard', what: 'belly', side: 'bottom' }, p.pos); return; } }
-    // rotation & lift-off
-    const vr = 24 / Math.sqrt(C.lift) * (s.flaps > 0 ? 0.85 : 1);
+    // rotation & lift-off: NO auto-lift. The aircraft stays on its wheels and rolls down the runway
+    // until it reaches rotation speed (V_R); only then does pulling the stick back rotate the nose and let the wings lift it off.
+    const vr = rotationSpeed(C, s.flaps);
+    const vNat = vr * 1.22; // natural wing lift-off speed with flaps if the pilot never pulls
     const wantRotate = pitchIn > 0.18; // manual rotation only: the pilot pulls the stick back
-    // gentle nose-up rotation proportional to how far the stick is pulled
-    p.pitch += ((wantRotate ? 0.07 + 0.06 * clamp(pitchIn, 0, 1) : 0) - p.pitch) * Math.min(1, dt * 1.8);
-    if (along > vr && wantRotate && s.gear) {
-      p.onGround = false; p.wasAir = true; p.vel.y = 1.2; p.pitch = Math.max(p.pitch, 0.08); toast(p, ' TAKEOFF! Speed ' + Math.round(along * 3.6) + ' km/h', 1.8);
+    const pullAmt = clamp(pitchIn, 0, 1);
+    let tgtPitch = 0;
+    if (wantRotate && along > vr * 0.7) {
+      // below V_R the nose can only lift a tiny bit (nose-wheel stays loaded); at/above V_R it rotates up smoothly
+      const pre = clamp((along - vr * 0.7) / (vr * 0.3), 0, 1);
+      tgtPitch = along < vr ? 0.03 * pre * pullAmt : (0.05 + 0.11 * pullAmt) * clamp(0.6 + 0.4 * (along - vr) / (vr * 0.2), 0, 1);
+    } else if (!wantRotate && s.flaps > 0 && along > vr) {
+      tgtPitch = 0.07 * clamp((along - vr) / (vNat - vr), 0, 1); // flaps: nose gently rises as wing lift builds
+    }
+    p.pitch += (tgtPitch - p.pitch) * Math.min(1, dt * 1.8);
+    if (pitchIn < -0.1) p.pitch += (0 - p.pitch) * Math.min(1, dt * 3);
+    p.pitch = clamp(p.pitch, -0.03, 0.18);
+    const liftReady = s.gear && ((along >= vr && wantRotate && p.pitch > 0.045) || (s.flaps > 0 && along >= vNat && p.pitch > 0.03));
+    if (liftReady) {
+      // smooth lift-off: vertical speed starts from the flight-path angle only (no vertical pop)
+      p.onGround = false; p.wasAir = true; p.vel.y = Math.max(0, along * Math.sin(Math.max(0, p.pitch)) * 0.35);
+      toast(p, 'TAKEOFF! Speed ' + Math.round(along * 3.6) + ' km/h', 1.8);
       if (G_.tutorial) tutEvent('takeoff');
-    } else if (along > vr * 0.8 && wantRotate && !s.gear && !p.hint) hint(p, 'GEAR UP — LOWER GEAR? (gear is up)', 0.3);
+    } else if (along > vr * 0.8 && wantRotate && !s.gear && !p.hint) hint(p, 'GEAR UP - LOWER GEAR? (gear is up)', 0.3);
+    else if (p.onGround && wantRotate && along > 5 && along < vr && !p.hint) hint(p, 'KEEP ROLLING - ROTATE AT ' + Math.round(vr * 3.6) + ' KM/H', 0.3);
     p.roll += (0 - p.roll) * Math.min(1, dt * 4);
     if (p.onGround) { p.vel.y = 0; p.pos.y = 0; }
   } else {
@@ -215,7 +234,7 @@ function stepPlayer(p, dt) {
 
     // ---- bank-to-turn: yaw rate from bank angle and speed
     const vTurn = Math.max(spd, 6);
-    let yawRate = G * Math.tan(clamp(p.roll, -1.25, 1.25)) / vTurn * Math.cos(p.pitch);
+    let yawRate = -G * Math.tan(clamp(p.roll, -1.25, 1.25)) / vTurn * Math.cos(p.pitch); // right bank (roll > 0) turns RIGHT (yaw decreases)
     yawRate = clamp(yawRate, -0.6, 0.6);
     p.yaw = wrapPi(p.yaw + yawRate * dt);
     p.angVel.yaw = yawRate;
