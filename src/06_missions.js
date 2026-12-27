@@ -30,11 +30,11 @@ function onLanded(p, soft, v) {
   if (!pad) return;
   const sp = Math.hypot(p.vel.x, p.vel.z);
   if (p.mission.state === 'pickup' && pad.id === p.mission.src) {
-    if (soft && sp < 5) boardPassengers(p, pad);
-    else toast(p, '🛬 ลงให้ช้าและนิ่มกว่านี้เพื่อรับผู้โดยสาร (ช้ากว่า 5 m/s)');
+    if (soft && sp < 5 && p.sys.door) boardPassengers(p, pad);
+    else toast(p, ' LAND SLOWER & SOFTER TO PICK UP PASSENGERS (< 5 m/s)');
   } else if (p.mission.state === 'deliver' && pad.id === p.mission.dst) {
-    if (soft && sp < 5) deliverPassengers(p, pad);
-    else { toast(p, '😣 ผู้โดยสารตกใจ! ลงจอดแรงไป ลองลงนิ่ม ๆ ใหม่'); p.stars = Math.max(0, p.stars - 0); }
+    if (soft && sp < 5 && p.sys.door) deliverPassengers(p, pad);
+    else { toast(p, ' PASSENGERS SCARED! HARD LANDING — TRY A SOFT LANDING'); p.stars = Math.max(0, p.stars - 0); }
   }
 }
 function checkBoarding(p, dt) {
@@ -43,16 +43,28 @@ function checkBoarding(p, dt) {
   const pad = padUnder(p); if (!pad) return;
   const sp = Math.hypot(p.vel.x, p.vel.z);
   if (sp >= 5) return;
+  if (!p.sys.door) {
+    const m = p.mission;
+    if ((m.state === 'pickup' && pad.id === m.src) || (m.state === 'deliver' && pad.id === m.dst)) { p.doorHintT = (p.doorHintT || 0) + dt; if (p.doorHintT > 2.5) { p.doorHintT = 0; hint(p, ' OPEN DOOR TO ' + (m.state === 'pickup' ? 'BOARD' : 'DROP OFF') + ' PASSENGERS', 2.2); } }
+    p.boardT = 0; return;
+  }
   if (p.mission.state === 'pickup' && pad.id === p.mission.src) { p.boardT = (p.boardT || 0) + dt; if (p.boardT > 1.0) { p.boardT = 0; boardPassengers(p, pad); } }
   else if (p.mission.state === 'deliver' && pad.id === p.mission.dst && p.lastLand && p.lastLand.soft) { p.boardT = (p.boardT || 0) + dt; if (p.boardT > 0.6) { p.boardT = 0; deliverPassengers(p, pad); } }
   else p.boardT = 0;
+}
+function tryDoorService(p) {
+  if (!isPax() || !p.mission || !p.onGround) return;
+  const pad = padUnder(p); if (!pad) return;
+  if (Math.hypot(p.vel.x, p.vel.z) >= 5) return;
+  if (p.mission.state === 'pickup' && pad.id === p.mission.src) boardPassengers(p, pad);
+  else if (p.mission.state === 'deliver' && pad.id === p.mission.dst) deliverPassengers(p, pad);
 }
 function boardPassengers(p, pad) {
   const n = Math.min(p.C.pax, 3 + Math.floor(Math.random() * 4));
   p.pax = n; p.mission.state = 'deliver'; p.mission.count = n;
   for (let k = 0; k < Math.min(n, pad.people.length); k++) pad.people[k].visible = false;
   setTimeout(() => { for (const q of pad.people) q.visible = true; }, 6000);
-  toast(p, '🧑‍🚀 รับผู้โดยสาร ' + n + ' คนที่ ' + pad.th + ' → ส่งที่ ' + padById(p.mission.dst).th, 3);
+  toast(p, ' BOARDED ' + n + ' PASSENGERS AT PAD ' + pad.en.toUpperCase() + ' DELIVER TO PAD ' + padById(p.mission.dst).en.toUpperCase(), 3);
   SND.ok(); updateBeams();
   if (G_.tutorial) tutEvent('board');
 }
@@ -60,7 +72,7 @@ function deliverPassengers(p, pad) {
   const n = p.pax; p.pax = 0;
   const stars = 3; p.delivered += n; p.stars += stars; p.coins += n * 10;
   G_.delivered += n; G_.coins += n * 10; G_.stars += stars;
-  toast(p, '🎉 ส่งผู้โดยสาร ' + n + ' คนถึง ' + pad.th + '! ⭐⭐⭐ +' + (n * 10) + ' เหรียญ', 3.2);
+  toast(p, ' DELIVERED ' + n + ' PASSENGERS TO PAD ' + pad.en.toUpperCase() + '!  +' + (n * 10) + ' COINS', 3.2);
   SND.ok();
   if (G_.online) netSend({ t: 'score', slot: p.slot, d: p.delivered });
   let dst; do { dst = PADS[Math.floor(Math.random() * PADS.length)]; } while (dst === pad);
@@ -73,6 +85,7 @@ function deliverPassengers(p, pad) {
 const shotGeo = new THREE.SphereGeometry(0.55, 8, 6);
 function fireCannon(p) {
   if (!isCombat() || !p.alive || p.fireCd > 0) return;
+  if (!p.sys.masterArm) { hint(p, ' MASTER ARM IS OFF', 1.5); return; }
   p.fireCd = 0.16;
   const fwd = fwdOf(p.yaw);
   for (const s of [-1, 1]) {
@@ -89,6 +102,7 @@ function fireCannon(p) {
 }
 function fireMissile(p) {
   if (!isCombat() || !p.alive || p.mslCd > 0) return;
+  if (!p.sys.masterArm) { hint(p, ' MASTER ARM IS OFF', 1.5); return; }
   p.mslCd = 1.6;
   const fwd = fwdOf(p.yaw);
   const g = new THREE.Group();
@@ -117,7 +131,7 @@ function stepShots(dt) {
       for (const p of G_.players) {
         if (!p.alive) continue;
         const c = p.pos.clone(); c.y += 2.5;
-        if (P.distanceTo(c) < p.radius * 0.8) { damagePlayerWeapon(p, 4); burst(P, 0xff6040, 8, 10, 0.4); dead = true; break; }
+        if (P.distanceTo(c) < p.radius * 0.8) { if (!(p.flareT > 0)) damagePlayerWeapon(p, 4); else burst(P, 0xfff0a0, 4, 6, 0.4); burst(P, 0xff6040, 8, 10, 0.4); dead = true; break; }
       }
     }
     if (dead) { scene.remove(s.m); G_.shots.splice(i, 1); }
@@ -138,7 +152,7 @@ function stepShots(dt) {
   }
 }
 function damagePlayerWeapon(p, dmg) {
-  if (p.shield > 0) { toast(p, '🛡️ โล่กันกระสุน!'); return; }
+  if (p.shield > 0) { toast(p, ' SHIELD BLOCKED IT!'); return; }
   p.hull -= dmg * p.hullMax / 100 * (p.mode === 'x' ? 1 : 1) / Math.sqrt(p.C.armor);
   SND.hit(); addShake(p, 0.2);
   if (p.hull <= 0) { p.hull = 0; destroyCraft(p, { v: 0, kmh: 0, g: 0, level: 'hard', what: 'shot', side: 'nose' }, p.pos); }
@@ -164,8 +178,8 @@ function hitEnemy(e, dmg, owner) {
   if (e.hp <= 0) {
     e.falling = true; e.hp = 0;
     e.ang = { x: rand(-2, 2), y: rand(-4, 4), z: rand(2, 5) * (Math.random() < 0.5 ? -1 : 1) };
-    if (owner) { owner.kills++; G_.kills++; toast(owner, '🎯 ยิงโดนศัตรู! เครื่องยนต์พัง กำลังร่วง...', 2); }
-  } else if (owner && Math.random() < 0.3) toast(owner, '🎯 โดน! ศัตรูเหลือ ' + Math.ceil(e.hp) + ' HP', 1);
+    if (owner) { owner.kills++; G_.kills++; toast(owner, ' ENEMY HIT! ENGINE DESTROYED — GOING DOWN...', 2); }
+  } else if (owner && Math.random() < 0.3) toast(owner, ' HIT! ENEMY HP ' + Math.ceil(e.hp) + ' HP', 1);
 }
 function enemyCrash(e, v, point) {
   e.alive = false; e.mesh.visible = false;
@@ -231,4 +245,12 @@ function stepEnemies(dt) {
     // enemy hits player by ramming
     for (const p of players) { if (p.pos.distanceTo(e.pos) < p.radius + e.radius) { const rel = p.vel.clone().sub(e.vel).length(); if (rel > 5) { hitEnemy(e, 50, p); } } }
   }
+}
+
+function dropFlares(p) {
+  if (!isCombat() || !p.alive || p.flareCd > 0) return;
+  p.flareCd = 4; p.flareT = 3;
+  for (let k = 0; k < 8; k++) { const q = p.pos.clone().add(new THREE.Vector3(rand(-3, 3), rand(0, 2), rand(2, 6))); burst(q, 0xfff0a0, 6, 8, 1.2); spawnSmoke(q, 0xffd060, 1, true, 1.5); }
+  sndNoise(0.6, 2000, 400, 0.3);
+  toast(p, ' FLARES! Enemy fire diverted for 3 s', 1.6);
 }

@@ -1,5 +1,5 @@
 
-// ===================== GAME FLOW, CAMERAS, TUTORIAL, MAIN LOOP =====================
+// ===================== GAME FLOW, COCKPIT CAMERA (LOCKED FIRST-PERSON), TUTORIAL, MAIN LOOP =====================
 function startGame(opt) {
   opt = opt || {};
   for (const p of G_.players) scene.remove(p.mesh);
@@ -16,92 +16,76 @@ function startGame(opt) {
     if (G_.online) { const r = NET.ros.find((x) => x.id === NET.id); if (r) { setCraftModel(p, clamp(r.craft | 0, 0, CRAFTS.length - 1)); } p.slot = i; }
     p.spawnSlot = slot;
     resetPlayer(p, true);
-    const s = spawnPos(slot); p.pos.set(s.x, 0, s.z);
-    p.stab = S.stab; p.ui = UIS[i];
-    if (p.ui.crash) p.ui.crash.style.display = 'none';
+    p.stab = p.sys.sas; p.ui = UIS[i];
+    if (p.ui) { p.ui.q('crash').style.display = 'none'; p.ui.glassDmg = 0; p.ui.glassKey = ''; }
     G_.players.push(p);
     newMission(p);
-    camState[i] = null;
-  }
-  if (G_.split) { // second mission different destination feel
-    G_.players[1].pos.x = 18;
   }
   if (isCombat()) spawnEnemies(G_.mode === 'all' ? 4 : 6);
   updateBeams();
   G_.running = true;
-  hide('menu'); hide('lobby'); hide('pauseOv'); show('pauseBtn');
+  hide('menu'); hide('lobby'); hide('pauseOv');
   layoutPanes();
   if (G_.tutorial) tutStart(); else $('tutBox').style.display = 'none';
   const md = MODES.find((m) => m.id === G_.mode);
-  for (const p of G_.players) toast(p, md.em + ' ' + md.th + ' · ' + md.en + ' — กด ↑ เร่ง เพื่อออกตัว', 3);
+  for (const p of G_.players) {
+    const cold = S.start === 'cold';
+    toast(p, md.en.toUpperCase() + (cold ? ' — COLD & DARK: BATT > AVIONICS > ENG 1 > ENG 2 > PARK BRK OFF > THROTTLE' : ' — RELEASE PARK BRK, THEN PUSH THROTTLE SLOWLY'), 4);
+  }
 }
 
-// ---------------- cameras ----------------
-const camState = [null, null];
+// ---------------- camera: ALWAYS inside the cockpit ----------------
+const MENU_CAM = { pos: new THREE.Vector3(-18, 0, 40), yaw: 0 };
+function cockpitPose(cam, pos, yaw, pitch, roll, lookYaw, eyeH) {
+  const e = new THREE.Euler(pitch, yaw + lookYaw, roll, 'YXZ');
+  const off = new THREE.Vector3(0, eyeH, -1.2).applyEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ'));
+  cam.position.copy(pos).add(off);
+  cam.quaternion.setFromEuler(e);
+}
 function updateCamera(i, dt) {
   const p = G_.players[i]; if (!p) return;
   const cam = cams[i]; const ui = UIS[i];
   const r = ui && ui.rect ? ui.rect : { w: window.innerWidth, h: window.innerHeight };
-  cam.aspect = r.w / Math.max(1, r.h); cam.updateProjectionMatrix();
-  const mode = G_.camMode[i];
-  const fwd = fwdOf(p.yaw);
-  const focus = p.pos.clone(); focus.y += 2.5;
+  cam.aspect = r.w / Math.max(1, r.h);
+  // portrait: wider vertical FOV so windshield view stays useful
+  cam.fov = cam.aspect < 0.8 ? 82 : 72;
+  cam.updateProjectionMatrix();
+  // head glance (still inside the cockpit)
+  const lookT = (p.input.lookL ? 1.05 : 0) - (p.input.lookR ? 1.05 : 0);
+  p.lookYaw += (lookT - p.lookYaw) * Math.min(1, dt * 5);
   if (!p.alive) {
-    // watch the wreck from inside the arena, above
-    const toC = new THREE.Vector3(-p.pos.x, 0, -p.pos.z); if (toC.length() < 1) toC.set(0, 0, 1); toC.normalize();
-    const side = new THREE.Vector3(-toC.z, 0, toC.x);
-    const cp = p.pos.clone().addScaledVector(toC, 48).addScaledVector(side, 22); cp.y = Math.max(p.pos.y + 24, 24);
-    cp.x = clamp(cp.x, -HALF + 8, HALF - 8); cp.z = clamp(cp.z, -HALF + 8, HALF - 8);
-    if (!p.crashCamInit) { cam.position.copy(cp); p.crashCamInit = true; }
-    cam.position.lerp(cp, Math.min(1, dt * 2.5)); cam.lookAt(focus.clone().add(new THREE.Vector3(0, 2, 0))); return;
-  }
-  p.crashCamInit = false;
-  if (mode === 'cockpit') {
-    const cp = p.pos.clone().addScaledVector(fwd, 1.5); cp.y += 4.2;
-    cam.position.copy(cp);
-    const look = cp.clone().addScaledVector(fwd, 60); look.y += p.pitch * 30 - 2;
-    cam.lookAt(look); cam.rotation.z += -p.roll * 0.5;
-  } else if (mode === 'orbit') {
-    const a = G_.time * 0.25 + i;
-    const cp = p.pos.clone().add(new THREE.Vector3(Math.sin(a) * 30, 14, Math.cos(a) * 30));
-    cam.position.lerp(cp, Math.min(1, dt * 3)); cam.lookAt(focus);
+    // crash: remain in the pilot seat; cockpit tumbles with the wreck
+    p.crashSpin = (p.crashSpin || 0) + dt;
+    const t = p.crashSpin;
+    cockpitPose(cam, p.pos, p.yaw + Math.sin(t * 1.7) * 0.25, p.pitch + Math.sin(t * 2.3) * 0.18 - 0.05, p.roll + Math.sin(t * 3.1) * 0.35, p.lookYaw, 3.6);
   } else {
-    const hs = Math.hypot(p.vel.x, p.vel.z);
-    const dist = 20 + p.radius * 1.2 + hs * 0.08;
-    // camera follows heading blended with velocity direction
-    let hy = p.yaw;
-    if (hs > 8) { const vy = Math.atan2(p.vel.x, -p.vel.z); hy = p.yaw + wrapPi(vy - p.yaw) * 0.35; }
-    const st = camState[i] || (camState[i] = { hy });
-    st.hy += wrapPi(hy - st.hy) * Math.min(1, dt * 3.5);
-    const back = fwdOf(st.hy);
-    const cp = p.pos.clone().addScaledVector(back, -dist); cp.y += 7 + p.radius * 0.4 + (p.onGround ? 0 : 1);
-    if (!camState[i].init) { cam.position.copy(cp); camState[i].init = true; }
-    cam.position.lerp(cp, Math.min(1, dt * 5));
-    const look = focus.clone().addScaledVector(fwd, 14 + hs * 0.25);
-    cam.lookAt(look);
+    p.crashSpin = 0;
+    // subtle head inertia from G / turns
+    const bob = Math.sin(G_.time * 1.3 + i) * 0.0;
+    cockpitPose(cam, p.pos, p.yaw, p.pitch * 0.9 + bob, p.roll * 0.9, p.lookYaw, 3.8);
   }
   const sh = G_.shake[i] || 0;
-  if (sh > 0.01) { cam.position.x += rand(-1, 1) * sh; cam.position.y += rand(-1, 1) * sh; cam.position.z += rand(-1, 1) * sh; G_.shake[i] = sh * Math.exp(-dt * 4); }
+  if (sh > 0.01) { cam.position.x += rand(-0.15, 0.15) * sh; cam.position.y += rand(-0.15, 0.15) * sh; G_.shake[i] = sh * Math.exp(-dt * 4); }
+  updateCockpit(i, dt);
 }
 
-// ---------------- tutorial ----------------
+// ---------------- tutorial (English) ----------------
 const TUT = [
-  { t: '1️⃣ ยานจอดนิ่งอยู่ จะไม่วิ่งเอง 👉 กด <b>↑ เร่ง</b> ค้างไว้เพื่อออกตัว (บนพื้นดินขับได้เหมือนรถ)', ok: (p) => p.tut.thr && Math.hypot(p.vel.x, p.vel.z) > 8 },
-  { t: '2️⃣ ปล่อยปุ่มเร่ง แล้วดูยาน<b>ไหลต่อตามแรงเฉื่อย</b> จากนั้นกด <b>↓ เบรก</b> ให้หยุด', ok: (p) => p.tut.coast && p.tut.brk && Math.hypot(p.vel.x, p.vel.z) < 2 },
-  { t: '3️⃣ กด <b>⬆️ ยกตัว</b> เพื่อบินขึ้น แล้วลองเลี้ยว <b>⬅️ ➡️</b> ตอนบินเร็ว — ยานจะไถลตามแรงเฉื่อยจริง', ok: (p) => !p.onGround && p.pos.y > 8 },
-  { t: '4️⃣ บินไปที่ <b>ฐานสีเขียว (ลำแสงเขียว)</b> แล้วลงจอดนิ่ม ๆ ในวงแหวนเพื่อรับผู้โดยสาร', ok: (p) => p.tut.board },
-  { t: '5️⃣ บินไปส่งที่ฐานปลายทาง (ลำแสงเหลือง) ลงนิ่ม ๆ · ระวัง! พุ่งชนกำแพงแรง ๆ ยานจะ<b>พัง</b> 💥', ok: (p) => p.tut.deliver },
-  { t: '🎉 เก่งมาก! ตอนนี้ลองโหมดส่งผู้โดยสารหรือสู้รบได้เลย', ok: () => false },
+  { t: '1 Your craft is parked and will NOT move by itself. Tap <b>PARK BRK</b> to release the parking brake.', ok: (p) => !p.sys.parkBrk },
+  { t: '2 Slowly push the <b>THROTTLE</b> lever up (or hold <b>THROT +</b> / W). Watch <b>N1 %</b> spool up and the craft roll forward.', ok: (p) => p.throttle > 0.4 && p.spd > 6 },
+  { t: '3 <b>TAKEOFF:</b> keep throttle high. At takeoff speed pull the <b>FLIGHT STICK</b> back (or press ) to lift off.', ok: (p) => !p.onGround && p.pos.y > 6 },
+  { t: '4 <b>TURN BY BANKING:</b> push the stick left/right to roll — the craft curves like a real aircraft. <b>YAW L / YAW R</b> are the rudder pedals.', ok: (p) => p.tut.banked },
+  { t: '5 Fly to the pickup pad (green beam), land softly with <b>GEAR DN</b>, then press <b>DOOR</b> to board passengers.', ok: (p) => p.tut.board },
+  { t: '6 Deliver them to the destination pad (yellow beam) with a soft landing and <b>DOOR</b> open. Watch the <b>WALL</b> warning — fast wall hits destroy the craft!', ok: (p) => p.tut.deliver },
+  { t: ' Great flying, Captain! Try PASSENGER, COMBAT or ALL-IN-ONE.', ok: () => false },
 ];
-function tutStart() { G_.tutStep = 0; for (const p of G_.players) p.tut = { thr: false, coast: false, brk: false, board: false, deliver: false, coastT: 0 }; tutShow(); }
-function tutShow() { const b = $('tutBox'); if (!G_.tutorial) { b.style.display = 'none'; return; } b.style.display = 'block'; b.innerHTML = '<div class="stp">🎓 คนเล่นมือใหม่ · ขั้น ' + Math.min(G_.tutStep + 1, TUT.length) + '/' + TUT.length + '</div>' + TUT[G_.tutStep].t + '<br><button id="tutSkip">ข้ามบทเรียน</button>'; $('tutSkip').onclick = () => { G_.tutorial = false; b.style.display = 'none'; }; }
+function tutStart() { G_.tutStep = 0; for (const p of G_.players) p.tut = { board: false, deliver: false, banked: false }; tutShow(); }
+function tutShow() { const b = $('tutBox'); if (!G_.tutorial) { b.style.display = 'none'; return; } b.style.display = 'block'; b.innerHTML = '<div class="stp"> TUTORIAL · STEP ' + Math.min(G_.tutStep + 1, TUT.length) + '/' + TUT.length + '</div>' + TUT[G_.tutStep].t + '<br><button id="tutNext">NEXT </button><button id="tutSkip">SKIP TUTORIAL</button>'; $('tutSkip').onclick = () => { G_.tutorial = false; b.style.display = 'none'; }; $('tutNext').onclick = () => { if (G_.tutStep < TUT.length - 1) { G_.tutStep++; tutShow(); } else { G_.tutorial = false; b.style.display = 'none'; } }; }
 function tutEvent(ev) { const p = G_.players[0]; if (p && p.tut) p.tut[ev] = true; }
 function tutStep(dt) {
   if (!G_.tutorial) return;
   const p = G_.players[0]; if (!p || !p.tut) return;
-  if (p.input.thr) p.tut.thr = true;
-  if (p.tut.thr && !p.input.thr && Math.hypot(p.vel.x, p.vel.z) > 8) p.tut.coast = true;
-  if (p.input.brk) p.tut.brk = true;
+  if (!p.onGround && Math.abs(p.roll) > 0.3) p.tut.banked = true;
   if (G_.tutStep < TUT.length - 1 && TUT[G_.tutStep].ok(p)) { G_.tutStep++; SND.ok(); tutShow(); }
 }
 
@@ -112,21 +96,27 @@ function frame(now) {
   let dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
   if (G_.running && !G_.paused) {
     G_.time += dt;
-    for (const p of G_.players) {
-      p.fireCd -= dt; p.mslCd -= dt; if (p.shield > 0) p.shield -= dt; if (p.shieldCd > 0) p.shieldCd -= dt;
-      if (p.alive) {
-        if (p.input.fire) fireCannon(p);
-        stepPlayer(p, dt);
-        checkBoarding(p, dt);
+    if (G_.players[0]) updateSimRate(G_.players[0]);
+    const rate = G_.simRate || 1;
+    const nsub = rate > 1 ? Math.min(40, Math.ceil(dt * rate / 0.05)) : 1;
+    const sdt = dt * rate / nsub;
+    for (let k = 0; k < nsub; k++) {
+      for (const p of G_.players) {
+        p.fireCd -= sdt; p.mslCd -= sdt; p.flareCd -= sdt; if (p.flareT > 0) p.flareT -= sdt;
+        if (p.alive) {
+          if (p.input.fire) fireCannon(p);
+          stepPlayer(p, sdt);
+          checkBoarding(p, sdt);
+        }
       }
+      stepEnemies(sdt); stepShots(sdt); stepDebris(sdt); stepRemotes(sdt);
     }
-    stepEnemies(dt); stepShots(dt); stepDebris(dt); stepRemotes(dt);
+    stepTrain(dt); stepAirliners(dt * rate);
     tutStep(dt);
     netBroadcastState(dt);
-    for (let i = 0; i < G_.players.length; i++) engineSound(i, G_.players[i].alive && G_.players[i].input.thr ? 1 : 0, G_.players[i].vel.length());
-  } else { for (let i = 0; i < 2; i++) engineSound(i, 0, 0); if (!G_.running) { clouds.rotation.y += dt * 0.003; } }
+    for (let i = 0; i < G_.players.length; i++) { const p = G_.players[i]; engineSound(i, p.alive && p.sys.batt ? (p.n1 + p.n1b) / 2 : 0, p.vel.length()); }
+  } else { for (let i = 0; i < 2; i++) engineSound(i, 0, 0); }
   stepFx(dt);
-  // beacons blink
   const bl = (Math.sin(performance.now() * 0.006) > 0) ? 1 : 0.25;
   for (const b of beacons) { b.userData.halo.material.opacity = 0.75 * bl; }
   for (const pr of padRings) { pr.glow.material.opacity = 0.25 + 0.2 * Math.sin(performance.now() * 0.004); pr.ring.rotation.z += dt * 0.3; }
@@ -137,11 +127,14 @@ function frame(now) {
   const W = window.innerWidth, H = window.innerHeight;
   renderer.setScissorTest(false);
   if (!G_.running) {
-    // menu background: slow orbit over the arena
+    // menu background: also seen from inside a parked cockpit (never an outside view)
     const cam = cams[0]; cam.aspect = W / H; cam.updateProjectionMatrix();
-    const a = performance.now() * 0.00006;
-    cam.position.set(Math.sin(a) * 420, 150, Math.cos(a) * 420 + 60); cam.lookAt(0, 10, -80);
-    renderer.setViewport(0, 0, W, H); renderer.render(scene, cam);
+    cam.fov = cam.aspect < 0.8 ? 82 : 72; cam.updateProjectionMatrix();
+    MENU_CAM.yaw = Math.sin(performance.now() * 0.00008) * 0.5;
+    cockpitPose(cam, MENU_CAM.pos, MENU_CAM.yaw, 0, 0, 0, 3.8);
+    if (COCKPITS[0]) COCKPITS[0].group.visible = true;
+    if (COCKPITS[1]) COCKPITS[1].group.visible = false;
+    renderer.setViewport(0, 0, W, H); renderView(cam);
   } else {
     const n = G_.split ? 2 : 1; const portrait = H > W;
     renderer.setScissorTest(n === 2);
@@ -150,12 +143,14 @@ function frame(now) {
       if (n === 2) { if (portrait) { h = H / 2; y = (1 - i) * h; } else { w = W / 2; x = i * w; } }
       updateCamera(i, dt);
       const p = G_.players[i];
-      const hideSelf = G_.camMode[i] === 'cockpit' && p && p.alive;
-      if (hideSelf) p.mesh.visible = false;
+      if (p) p.mesh.visible = false; // own craft body hidden: we sit inside it
+      for (let j = 0; j < COCKPITS.length; j++) COCKPITS[j].group.visible = j === i;
       renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
-      renderer.render(scene, cams[i]);
-      if (hideSelf) p.mesh.visible = true;
+      renderView(cams[i]);
+      if (p && !G_.split) p.mesh.visible = false;
     }
+    // other local player craft visible from inside your cockpit
+    if (G_.split) for (const p of G_.players) p.mesh.visible = p.alive;
     renderer.setScissorTest(false);
     updateHUD();
   }
@@ -163,6 +158,7 @@ function frame(now) {
 
 // ---------------- boot ----------------
 buildPaneUI(0); buildPaneUI(1);
+buildCockpit(0); buildCockpit(1);
 renderMenu();
 layoutPanes();
 requestAnimationFrame(frame);
@@ -170,10 +166,14 @@ if (location.protocol !== 'file:') { $('mf').href = 'manifest.json'; if ('servic
 { const rm = new URLSearchParams(location.search).get('room'); if (rm) { $('codeIn').value = rm.toUpperCase().slice(0, 4); show('joinOv'); } }
 
 window.__RC = {
-  G: G_, S, NET, CRAFTS, MODES, PADS, HALF, CEIL_Y, startGame, toMenu, respawnPlayer, stepPlayer,
-  get players() { return G_.players; }, scene, renderer, cams, fireCannon, fireMissile, newMission, boardPassengers,
-  state() { return G_.players.map((p) => ({ x: p.pos.x, y: p.pos.y, z: p.pos.z, speed: p.vel.length(), hs: Math.hypot(p.vel.x, p.vel.z), vy: p.vel.y, hull: p.hull, hullMax: p.hullMax, alive: p.alive, onGround: p.onGround, yaw: p.yaw, stab: p.stab, mission: p.mission, pax: p.pax, parts: p.parts, lastImpact: p.lastImpact, delivered: p.delivered })); },
+  G: G_, S, NET, CRAFTS, MODES, PADS, HALF, CEIL_Y, startGame, toMenu, respawnPlayer, stepPlayer, toggleSwitch,
+  get players() { return G_.players; }, scene, renderer, cams, fireCannon, fireMissile, newMission, boardPassengers, COCKPITS,
+  state() { return G_.players.map((p) => ({ x: p.pos.x, y: p.pos.y, z: p.pos.z, speed: p.vel.length(), hs: Math.hypot(p.vel.x, p.vel.z), vy: p.vel.y, hull: p.hull, hullMax: p.hullMax, alive: p.alive, onGround: p.onGround, yaw: p.yaw, pitch: p.pitch, roll: p.roll, mission: p.mission, pax: p.pax, parts: p.parts, lastImpact: p.lastImpact, delivered: p.delivered, throttle: p.throttle, n1: (p.n1 + p.n1b) / 2, sys: Object.assign({}, p.sys), fuel: p.fuel, stall: p.stall, hint: p.hint, door: p.sys.door })); },
 };
+
+renderCraftThumbs();
+const _rm = renderMenu; renderMenu = function () { _rm(); applyThumbs(); };
+applyThumbs();
 </script>
 </body>
 </html>

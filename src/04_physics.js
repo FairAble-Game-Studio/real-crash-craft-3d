@@ -1,6 +1,11 @@
 
-// ===================== PLAYERS & NEWTONIAN FLIGHT / DRIVING PHYSICS =====================
-function makeInput() { return { thr: false, brk: false, left: false, right: false, up: false, down: false, fire: false, missile: false, sx: 0, sy: 0 }; }
+// ===================== PLAYERS & REAL COCKPIT FLIGHT / DRIVING PHYSICS =====================
+function makeInput() { return { pitchUp: false, pitchDn: false, rollL: false, rollR: false, yawL: false, yawR: false, thrUp: false, thrDn: false, fire: false, sx: 0, sy: 0, stickActive: false, lookL: false, lookR: false }; }
+
+function defaultSys(cold) {
+  const on = !cold;
+  return { batt: on, avionics: on, eng1: on, eng2: on, parkBrk: true, gear: true, flaps: 0, airbrake: false, rev: false, ab: false, sas: S.stab, navLt: on, landLt: false, door: false, seatbelt: false, masterArm: false, fire: false };
+}
 
 function createPlayer(slot, craftIdx, local) {
   const C = CRAFTS[craftIdx];
@@ -12,8 +17,10 @@ function createPlayer(slot, craftIdx, local) {
     parts: { nose: 1, wingL: 1, wingR: 1, engine: 1, tail: 1 },
     stab: S.stab, input: makeInput(), radius: 5, gear: 1.6,
     cool: {}, lastImpact: null, impacts: [], pax: 0, mission: null, delivered: 0, coins: 0, stars: 0,
-    fireCd: 0, mslCd: 0, shield: 0, shieldCd: 0, kills: 0, respawnT: 0, crashInfo: null, airT: 0, wasAir: false, landMsgT: 0,
+    fireCd: 0, mslCd: 0, flareCd: 0, flareT: 0, shield: 0, kills: 0, crashInfo: null, wasAir: false,
     mesh: null, tilt: new THREE.Group(), smokeT: 0, ceilWarn: 0, wallWarn: 0,
+    sys: defaultSys(S.start === 'cold'), throttle: 0, n1: 0, n1b: 0, fuel: 100, stall: false, gForce: 1, vs: 0, hint: '', hintT: 0,
+    stickP: 0, stickR: 0, lookYaw: 0, crashSpin: 0, warnT: 0, scrapeT: 0, bellyScrape: false, spd: 0,
   };
   p.mesh = new THREE.Group(); p.mesh.add(p.tilt); scene.add(p.mesh);
   setCraftModel(p, craftIdx);
@@ -25,135 +32,239 @@ function setCraftModel(p, craftIdx) {
   const m = buildCraft(craftIdx, G_.online || G_.split ? PCOLS[p.slot] : null);
   p.tilt.add(m); p.model = m; p.radius = m.userData.radius; p.gear = m.userData.gear;
   p.mass = p.C.mass;
+  // nav lights + landing spotlight (visible to other players / in mirrors; logic state used by cockpit too)
+  const navL = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 5), new THREE.MeshBasicMaterial({ color: 0xff2020 })); navL.position.set(-p.radius * 0.9, 2.2, 1); m.add(navL);
+  const navR = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 5), new THREE.MeshBasicMaterial({ color: 0x20ff40 })); navR.position.set(p.radius * 0.9, 2.2, 1); m.add(navR);
+  m.userData.nav = [navL, navR];
 }
 function spawnPos(slot) {
-  // start on the central apron, facing north (-Z) toward the far wall... actually facing Alpha pad (-Z)
   const xs = [-18, 18, -54, 54];
-  return { x: xs[slot % 4], z: 40 };
+  return { x: -630 + (slot % 4) * 14 - 21, z: 1000 };
 }
 function resetPlayer(p, full) {
-  const s = spawnPos(p.slot);
+  const s = spawnPos(p.spawnSlot != null ? p.spawnSlot : p.slot);
   p.pos.set(s.x, 0, s.z); p.vel.set(0, 0, 0); p.yaw = 0; p.pitch = 0; p.roll = 0; p.angVel = { yaw: 0, pitch: 0, roll: 0 };
-  p.onGround = true; p.alive = true; p.crashInfo = null;
+  p.onGround = true; p.alive = true; p.crashInfo = null; p.wasAir = false;
   if (full !== false) { p.hull = p.hullMax = p.C.hull; p.parts = { nose: 1, wingL: 1, wingR: 1, engine: 1, tail: 1 }; }
-  p.cool = {}; p.mesh.visible = true; p.tilt.rotation.set(0, 0, 0);
+  p.cool = {}; p.mesh.visible = false; p.tilt.rotation.set(0, 0, 0);
+  p.sys = defaultSys(S.start === 'cold'); p.throttle = 0; p.n1 = p.sys.eng1 ? 0.22 : 0; p.n1b = p.sys.eng2 ? 0.22 : 0; p.fuel = 100;
+  p.stall = false; p.lookYaw = 0; p.hint = ''; p.bellyScrape = false; p.input = makeInput();
   restorePartsVisual(p);
-  if (p.ui) p.ui.q('crash').style.display = 'none';
+  if (p.ui) { p.ui.q('crash').style.display = 'none'; p.ui.glassDmg = 0; }
 }
 function restorePartsVisual(p) {
   const P = p.model.userData.parts; for (const k in P) { P[k].visible = true; P[k].rotation.set(0, 0, 0); P[k].position.set(0, 0, 0); }
 }
+function hint(p, msg, t) { p.hint = msg; p.hintT = t || 2.2; }
 
 const fwdOf = (yaw) => new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
+const engCount = (p) => (p.sys.eng1 && p.n1 > 0.05 ? 1 : 0) + (p.sys.eng2 && p.n1b > 0.05 ? 1 : 0);
+
+// ---------------- switches ----------------
+function clickSnd() { sndTone(1800, 1200, 0.04, 0.08, 'square'); }
+function toggleSwitch(p, k) {
+  if (!p || !p.alive) return;
+  const s = p.sys; audioInit(); clickSnd();
+  if (k === 'repair') { respawnPlayer(p); return; }
+  if (k === 'cannon') { fireCannon(p); return; }
+  if (k === 'missile') { fireMissile(p); return; }
+  if (k === 'flares') { dropFlares(p); return; }
+  if (k === 'fireext') {
+    if (s.fire) { s.fire = false; toast(p, ' FIRE EXTINGUISHED'); SND.ok(); } else toast(p, ' No engine fire');
+    return;
+  }
+  if (k === 'flaps') { s.flaps = (s.flaps + 1) % 3; toast(p, 'FLAPS ' + s.flaps + (s.flaps ? ' — more lift at low speed' : ''), 1.2); return; }
+  if (k === 'gear') {
+    if (p.onGround && s.gear) { toast(p, 'GEAR DN — cannot retract on the ground', 1.5); return; }
+    s.gear = !s.gear; toast(p, s.gear ? 'GEAR DN' : 'GEAR UP', 1.2); sndNoise(0.5, 300, 120, 0.15, 'lowpass'); return;
+  }
+  if (k === 'batt') { s.batt = !s.batt; if (!s.batt) { s.eng1 = false; s.eng2 = false; } return; }
+  if (k !== 'batt' && !s.batt && ['avionics'].includes(k)) { hint(p, 'SWITCH BATT ON FIRST'); return; }
+  if (k === 'eng1' || k === 'eng2') {
+    if (!s[k]) { if (!s.batt) { hint(p, 'SWITCH BATT ON FIRST'); return; } if (p.fuel <= 0) { hint(p, 'NO FUEL'); return; } s[k] = true; sndNoise(1.6, 80, 600, 0.25, 'lowpass'); toast(p, (k === 'eng1' ? 'ENG 1' : 'ENG 2') + ' STARTING...', 1.4); }
+    else { s[k] = false; toast(p, (k === 'eng1' ? 'ENG 1' : 'ENG 2') + ' OFF', 1.2); }
+    return;
+  }
+  if (k === 'door') {
+    if (!p.onGround && !s.door) { toast(p, ' Cannot open the door in flight!', 1.5); }
+    s.door = !s.door; toast(p, s.door ? ' CABIN DOOR OPEN' : ' CABIN DOOR SHUT', 1.2);
+    if (s.door && p.onGround) tryDoorService(p);
+    return;
+  }
+  if (k === 'seatbelt') { s.seatbelt = !s.seatbelt; sndTone(880, 880, 0.25, 0.12, 'sine'); setTimeout(() => sndTone(660, 660, 0.3, 0.12, 'sine'), 260); return; }
+  if (k === 'rev') { s.rev = !s.rev; if (s.rev) s.ab = false; return; }
+  if (k === 'ab') { s.ab = !s.ab; if (s.ab) s.rev = false; return; }
+  if (k in s) { s[k] = !s[k]; if (k === 'sas') { p.stab = s.sas; S.stab = s.sas; saveS(); } if (k === 'parkBrk' && !s.parkBrk) toast(p, ' PARK BRK OFF — push THROTTLE slowly', 2); }
+}
 
 function stepPlayer(p, dt) {
   if (!p.alive) return;
-  const C = p.C, I = p.input;
+  const C = p.C, I = p.input, s = p.sys;
   const fwd = fwdOf(p.yaw);
   const right = new THREE.Vector3(Math.cos(p.yaw), 0, Math.sin(p.yaw));
-  let hs = Math.hypot(p.vel.x, p.vel.z);
-  const turnIn = (I.right ? 1 : 0) - (I.left ? 1 : 0) + clamp(I.sx, -1, 1);
+  p.hintT -= dt; if (p.hintT <= 0) p.hint = '';
 
-  // ---- yaw control: torque -> angular velocity (inertia), limited by craft agility
-  const grip = p.onGround ? 1.0 : 0.8;
-  const maxYaw = C.turn * grip * (p.onGround ? clamp(0.35 + hs / 12, 0.35, 1) : 1);
-  const targetYawRate = clamp(turnIn, -1, 1) * maxYaw;
-  p.angVel.yaw += (targetYawRate - p.angVel.yaw) * Math.min(1, dt * (p.stab ? 7 : 3.2));
-  // damaged wing -> asymmetric pull
-  const asym = (p.parts.wingL - p.parts.wingR) * 0.35;
-  p.yaw = wrapPi(p.yaw + (p.angVel.yaw + asym * Math.min(1, hs / 20)) * dt);
+  // ---- throttle lever keys (gradual movement of the lever)
+  if (I.thrUp) p.throttle = clamp(p.throttle + dt * 0.35, 0, 1);
+  if (I.thrDn) p.throttle = clamp(p.throttle - dt * 0.35, 0, 1);
 
-  // ---- forward / reverse thrust ONLY when pressed (no auto-drive)
-  const fwdSpeed = p.vel.x * fwd.x + p.vel.z * fwd.z;
-  let thrustAcc = 0;
-  const engPow = 0.45 + 0.55 * p.parts.engine;
-  if (I.thr) thrustAcc += C.acc * engPow;
-  if (I.brk) {
-    if (p.onGround && fwdSpeed > 0.5) thrustAcc -= C.acc * 1.6;        // wheel brakes
-    else if (fwdSpeed > 0.5) thrustAcc -= C.acc * 1.1;                  // airbrake / reverse thrust
-    else thrustAcc -= C.acc * 0.45;                                     // reverse
+  // ---- engine spool: N1 follows throttle smoothly
+  const fuelOk = p.fuel > 0;
+  const idle = 0.22;
+  const tEng = s.fire ? 0.0 : p.throttle;
+  const tgt1 = s.eng1 && s.batt && fuelOk ? idle + (1 - idle) * tEng : 0;
+  const tgt2 = s.eng2 && s.batt && fuelOk ? idle + (1 - idle) * tEng : 0;
+  const spool = (cur, tgt) => cur + (tgt - cur) * Math.min(1, dt * (tgt > cur ? 0.55 : 0.8));
+  p.n1 = spool(p.n1, tgt1); p.n1b = spool(p.n1b, tgt2);
+  const n1avg = (p.n1 + p.n1b) / 2;
+  const power = ((s.eng1 ? Math.max(0, p.n1 - idle * 0.9) : 0) + (s.eng2 ? Math.max(0, p.n1b - idle * 0.9) : 0)) / (2 * (1 - idle * 0.9));
+  // fuel burn
+  if (s.eng1 || s.eng2) p.fuel = Math.max(0, p.fuel - dt * (0.025 + n1avg * 0.05 + (s.ab ? 0.12 : 0)) * ((s.eng1 ? 1 : 0) + (s.eng2 ? 1 : 0)) / 2 * 2);
+  if (s.fire) { p.hull -= dt * 1.2 * p.hullMax / 100; if (Math.random() < dt * 20) spawnSmoke(p.pos.clone().add(new THREE.Vector3(0, 2, 3)), 0xff5a1a, 1, true); if (p.hull <= 0) { p.hull = 0; destroyCraft(p, { v: 0, kmh: 0, g: 0, level: 'hard', what: 'fire', side: 'tail' }, p.pos); return; } }
+
+  // ---- stick input
+  let pitchIn = (I.pitchUp ? 1 : 0) - (I.pitchDn ? 1 : 0) - clamp(I.sy, -1, 1); // stick up on screen = sy negative = pull = pitch up
+  let rollIn = (I.rollR ? 1 : 0) - (I.rollL ? 1 : 0) + clamp(I.sx, -1, 1);
+  const yawIn = (I.yawR ? 1 : 0) - (I.yawL ? 1 : 0);
+  pitchIn = clamp(pitchIn, -1, 1); rollIn = clamp(rollIn, -1, 1);
+  p.stickP += (pitchIn - p.stickP) * Math.min(1, dt * 10);
+  p.stickR += (rollIn - p.stickR) * Math.min(1, dt * 10);
+
+  let spd = p.vel.length();
+  const fwdSpeed = p.vel.dot(fwd);
+  const hs = Math.hypot(p.vel.x, p.vel.z);
+
+  // ---- thrust along heading
+  let thrustAcc = C.acc * power * (s.ab && power > 0.3 ? 1.55 : 1) * (0.5 + 0.5 * p.parts.engine);
+  // REV = reverse thrust: a brake only. It decelerates forward speed down to 0 and NEVER pushes the aircraft backwards.
+  if (s.rev) { const fs0 = p.vel.dot(fwd); thrustAcc = (p.onGround && fs0 > 0.05) ? -C.acc * 0.9 * Math.max(power, 0.35) : 0; }
+  if (p.onGround && s.parkBrk) {
+    if (p.throttle > 0.05 && power > 0.05 && !p.hint) hint(p, ' RELEASE PARK BRK', 0.3);
   }
-  if (thrustAcc !== 0) {
-    // thrust acts along the craft heading
-    const a = thrustAcc / 1; // accel already in m/s^2 (thrust/mass baked into craft spec)
-    p.vel.x += fwd.x * a * dt; p.vel.z += fwd.z * a * dt;
+  if (p.throttle > 0.05 && !s.eng1 && !s.eng2 && !p.hint) hint(p, 'START ENG 1 & 2', 0.3);
+  if (thrustAcc !== 0 && !(p.onGround && s.parkBrk && thrustAcc > 0)) {
+    p.vel.addScaledVector(fwd, thrustAcc * dt);
   }
-  // engine sputter when damaged
-  if (p.parts.engine < 0.5 && I.thr && Math.random() < dt * 3) { p.vel.x -= fwd.x * 4 * dt * 10; spawnSmoke(p.pos, 0x333333, 1); }
+  // asymmetric thrust if only one engine runs
+  if (!p.onGround && s.eng1 !== s.eng2 && power > 0.1) p.yaw = wrapPi(p.yaw + (s.eng1 ? 0.05 : -0.05) * dt * 4);
 
-  // ---- drag & friction
-  hs = Math.hypot(p.vel.x, p.vel.z);
   if (p.onGround) {
-    // rolling resistance + ground friction (stops the craft when nothing is pressed)
-    const roll = I.thr ? 0.12 : (I.brk ? 0.6 : 1.6);
-    const dec = roll * G * dt + (I.thr ? 0 : 0.0);
-    if (hs > 0) { const ns = Math.max(0, hs - dec); p.vel.x *= ns / hs; p.vel.z *= ns / hs; }
-    if (!I.thr && !I.brk && hs < 0.25) { p.vel.x = 0; p.vel.z = 0; }
-    // tyre lateral grip: reduces sideways slip but fast turns still drift
-    const lat = p.vel.x * right.x + p.vel.z * right.z;
-    const latKeep = Math.exp(-dt * (Math.abs(turnIn) > 0.1 && hs > 18 ? 1.2 : 4.5));
-    const dl = lat * (1 - latKeep);
-    p.vel.x -= right.x * dl; p.vel.z -= right.z * dl;
-    // forward aero drag
-    const f2 = p.vel.x * fwd.x + p.vel.z * fwd.z; const drag = f2 * Math.abs(f2) * 0.0016 * dt + f2 * 0.05 * dt;
-    p.vel.x -= fwd.x * drag; p.vel.z -= fwd.z * drag;
+    // ---- ground handling
+    if (s.parkBrk) { p.vel.x = 0; p.vel.z = 0; }
+    else {
+      let dec = 0.9;                                   // rolling resistance
+      if (s.airbrake) dec += 3.5;
+      if (s.rev) dec += 2.0;
+      const h = Math.hypot(p.vel.x, p.vel.z);
+      if (h > 0) { const ns = Math.max(0, h - dec * dt); p.vel.x *= ns / h; p.vel.z *= ns / h; }
+      if (power < 0.02 && !s.rev && h < 0.3) { p.vel.x = 0; p.vel.z = 0; }
+    }
+    // nose-wheel / rudder steering on the ground
+    const steer = clamp(yawIn + rollIn * 0.6, -1, 1);
+    const gh = Math.hypot(p.vel.x, p.vel.z);
+    if (!s.parkBrk) p.yaw = wrapPi(p.yaw + steer * C.turn * 0.55 * clamp(gh / 6, 0, 1) * Math.sign(fwdSpeed || 1) * dt * 1.2);
+    // tyres keep velocity along heading
+    const f2 = fwdOf(p.yaw); const along = p.vel.x * f2.x + p.vel.z * f2.z;
+    p.vel.x = f2.x * along; p.vel.z = f2.z * along;
+    // belly scrape if gear up
+    if (!s.gear && gh > 2) { p.bellyScrape = true; p.hull -= dt * 2.5 * p.hullMax / 100 / C.armor; p.scrapeT -= dt; if (p.scrapeT <= 0) { p.scrapeT = 0.12; burst(p.pos.clone().add(new THREE.Vector3(0, 0.3, 0)), 0xffc040, 4, 10, 0.5); SND.scrape(); } p.vel.x *= Math.exp(-1.5 * dt); p.vel.z *= Math.exp(-1.5 * dt); if (p.hull <= 0) { p.hull = 0; destroyCraft(p, { v: gh, kmh: Math.round(gh * 3.6), g: 3, level: 'hard', what: 'belly', side: 'bottom' }, p.pos); return; } }
+    // rotation & lift-off
+    const vr = 24 / Math.sqrt(C.lift) * (s.flaps > 0 ? 0.85 : 1);
+    const wantRotate = pitchIn > 0.15 || (s.sas && along > vr * 1.08);
+    p.pitch += ((wantRotate ? 0.16 : 0) - p.pitch) * Math.min(1, dt * 2.5);
+    if (along > vr && wantRotate && s.gear) {
+      p.onGround = false; p.wasAir = true; p.vel.y = 2.5; toast(p, ' TAKEOFF! Speed ' + Math.round(along * 3.6) + ' km/h', 1.8);
+      if (G_.tutorial) tutEvent('takeoff');
+    } else if (along > vr * 0.8 && wantRotate && !s.gear && !p.hint) hint(p, 'GEAR UP — LOWER GEAR? (gear is up)', 0.3);
+    p.roll += (0 - p.roll) * Math.min(1, dt * 4);
+    if (p.onGround) { p.vel.y = 0; p.pos.y = 0; }
   } else {
-    // air drag (quadratic + linear), damaged parts add drag
-    const dmgDrag = 1 + (1 - p.parts.wingL) * 0.5 + (1 - p.parts.wingR) * 0.5 + (1 - p.parts.nose) * 0.3;
-    const k = (0.0022 + (I.brk ? 0.004 : 0)) * dmgDrag;
-    const sp = p.vel.length();
-    const f = Math.exp(-(k * sp + 0.06) * dt);
-    p.vel.multiplyScalar(f);
-    // aerodynamic alignment: air slowly pushes velocity toward heading (lift surfaces), weaker with stabilizer off
-    const hv = Math.hypot(p.vel.x, p.vel.z);
-    if (hv > 1) {
-      const dir = fwdSpeed >= 0 ? 1 : -1;
-      const align = (p.stab ? 0.55 : 0.25) * dt;
-      const tx = fwd.x * hv * dir, tz = fwd.z * hv * dir;
-      p.vel.x += (tx - p.vel.x) * align; p.vel.z += (tz - p.vel.z) * align;
+    // ---- airborne attitude dynamics
+    const auth = clamp(spd / 22, 0.15, 1);
+    const maxPitch = 0.55, maxRoll = 1.15;
+    let tgtPitch, tgtRoll;
+    if (s.sas) {
+      tgtPitch = pitchIn * maxPitch * 0.8;
+      tgtRoll = rollIn * maxRoll * 0.8;
+    } else {
+      // raw: stick moves angular rates; attitude stays where you leave it
+      p.pitch += pitchIn * 0.7 * auth * dt;
+      p.roll += rollIn * 1.6 * auth * dt;
+      tgtPitch = p.pitch; tgtRoll = p.roll;
     }
-  }
-  // top speed clamp (soft)
-  hs = Math.hypot(p.vel.x, p.vel.z);
-  const vmax = C.vmax * (0.6 + 0.4 * p.parts.engine);
-  if (hs > vmax) { const s = vmax / hs; p.vel.x *= s; p.vel.z *= s; }
+    const resp = s.sas ? 2.6 : 1;
+    p.pitch += (tgtPitch - p.pitch) * Math.min(1, dt * 2.6 * resp);
+    p.roll += (tgtRoll - p.roll) * Math.min(1, dt * 3.0 * resp);
+    p.pitch = clamp(p.pitch, -1.2, 1.2); p.roll = wrapPi(p.roll);
+    // rudder yaw
+    p.yaw = wrapPi(p.yaw + yawIn * 0.45 * auth * dt);
+    // damaged wing pulls roll
+    p.roll += (p.parts.wingR - p.parts.wingL) * 0.25 * dt;
 
-  // ---- vertical: gravity, lift, stabilizer
-  if (p.onGround) {
-    if (I.up) { p.vel.y = 7.5 * C.lift; p.onGround = false; p.wasAir = true; toast(p, '🛫 ขึ้นบิน! Takeoff'); }
-    else p.vel.y = 0;
-    p.pos.y = 0;
-  }
-  if (!p.onGround) {
+    // ---- bank-to-turn: yaw rate from bank angle and speed
+    const vTurn = Math.max(spd, 6);
+    let yawRate = G * Math.tan(clamp(p.roll, -1.25, 1.25)) / vTurn * Math.cos(p.pitch);
+    yawRate = clamp(yawRate, -1.2, 1.2);
+    p.yaw = wrapPi(p.yaw + yawRate * dt);
+    p.angVel.yaw = yawRate;
+
+    // ---- lift & gravity
+    const stallSpd = 19 / Math.sqrt(C.lift) * (1 - 0.12 * s.flaps);
+    const liftRatio = (spd * spd) / (stallSpd * stallSpd) * (1 + 0.35 * p.pitch) * (s.gear ? 1 : 1.03);
+    p.stall = spd < stallSpd * 1.02 && spd > 0.5;
+    const liftDir = new THREE.Vector3(-Math.sin(p.roll) * Math.cos(p.yaw) * 0 + 0, 1, 0);
+    // lift acts along craft up vector
+    const up = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(p.pitch, p.yaw, p.roll, 'YXZ'));
+    const liftMag = G * clamp(liftRatio, 0, 3.2) * Math.cos(clamp(p.roll, -1.4, 1.4));
     p.vel.y -= G * dt;
-    const liftPow = 15 * C.lift * (0.5 + 0.5 * p.parts.engine);
-    if (I.up) p.vel.y += liftPow * dt;
-    if (I.down) p.vel.y -= 11 * dt;
-    if (p.stab && !I.up && !I.down) {
-      // hover assist: gently counters gravity and damps vertical speed
-      p.vel.y += G * dt;
-      p.vel.y += (0 - p.vel.y) * Math.min(1, dt * 1.8);
+    if (!p.stall || spd > stallSpd * 0.6) p.vel.addScaledVector(up, liftMag * dt);
+    else { p.vel.y -= 0; p.pitch += (-0.35 - p.pitch) * Math.min(1, dt * 1.2); }
+    if (p.stall && s.sas) { p.pitch += (-0.12 - p.pitch) * Math.min(1, dt * 0.8); }
+    // SAS vertical damping keeps it comfy for kids
+    if (s.sas && Math.abs(pitchIn) < 0.1) p.vel.y += (0 - p.vel.y) * Math.min(1, dt * 0.9);
+
+    // ---- drag
+    const dmgDrag = 1 + (1 - p.parts.wingL) * 0.5 + (1 - p.parts.wingR) * 0.5 + (1 - p.parts.nose) * 0.3;
+    const k = (0.0016 + (s.airbrake ? 0.006 : 0) + 0.0009 * s.flaps + (s.gear ? 0.0006 : 0) + (s.door ? 0.001 : 0)) * dmgDrag;
+    spd = p.vel.length();
+    p.vel.multiplyScalar(Math.exp(-(k * spd + 0.03) * dt));
+    // velocity aligns with nose direction (airframe weathervanes into the airflow)
+    spd = p.vel.length();
+    if (spd > 2) {
+      const nose = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(p.pitch, p.yaw, 0, 'YXZ'));
+      const dir = 1; // aircraft always fly nose-first, never backwards
+      const align = Math.min(1, dt * (s.sas ? 1.6 : 1.0) * clamp(spd / 20, 0.2, 1.5));
+      const tv = nose.multiplyScalar(spd * dir);
+      p.vel.lerp(tv, align);
     }
-    p.vel.y = clamp(p.vel.y, -60, 28);
-    p.pos.y += p.vel.y * dt;
-    // soft altitude ceiling
+    // ceiling
     if (p.pos.y > CEIL_Y) {
-      if (p.vel.y > 0) { const vi = p.vel.y; p.vel.y = -vi * 0.25; if (vi > 4 && p.ceilWarn <= 0) { toast(p, '🚧 เพดานบินสูงสุด ' + CEIL_Y + ' m! Altitude ceiling'); SND.bump(); p.ceilWarn = 1.5; addShake(p, 0.3); } }
+      if (p.vel.y > 0) { const vi = p.vel.y; p.vel.y = -vi * 0.25; if (vi > 4 && p.ceilWarn <= 0) { toast(p, 'ALTITUDE CEILING ' + CEIL_Y + ' m!'); SND.bump(); p.ceilWarn = 1.5; addShake(p, 0.3); } }
       p.pos.y = CEIL_Y;
     }
   }
-  p.ceilWarn -= dt;
-  p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt;
+  // top speed soft clamp
+  const vmax = C.vmax * (0.6 + 0.4 * p.parts.engine) * (s.ab ? 1.25 : 1) * (G_.simRate || 1);
+  const sp2 = p.vel.length(); if (sp2 > vmax) p.vel.multiplyScalar(vmax / sp2);
 
-  // ---- visual attitude: pitch from vertical speed, bank into turns, drift
-  const tgtPitch = p.onGround ? 0 : clamp(-p.vel.y * 0.025, -0.35, 0.35);
-  const tgtRoll = clamp(-p.angVel.yaw * Math.min(1, hs / 25) * 0.55, -0.7, 0.7);
-  p.pitch += (tgtPitch - p.pitch) * Math.min(1, dt * 3);
-  p.roll += (tgtRoll - p.roll) * Math.min(1, dt * 4);
-  if (!p.stab && !p.onGround) { p.roll += Math.sin(G_.time * 2.3 + p.slot) * 0.002; }
+  // ---- NO BACKWARDS FLIGHT: forward speed along the nose can never be negative (air or ground)
+  {
+    const f3 = fwdOf(p.yaw); const fs = p.vel.x * f3.x + p.vel.z * f3.z;
+    if (fs < 0) { p.vel.x -= f3.x * fs; p.vel.z -= f3.z * fs; }
+    if (s.rev && p.onGround) { const fs2 = p.vel.x * f3.x + p.vel.z * f3.z; if (fs2 < 0.05) { p.vel.x = 0; p.vel.z = 0; } }
+  }
+
+  p.ceilWarn -= dt;
+  const prevVy = p.vel.y;
+  p.pos.addScaledVector(p.vel, dt);
+  p.vs = p.vel.y;
+  p.spd = p.vel.length();
+  p.gForce = 1 + (p.vel.y - prevVy) / (G * Math.max(dt, 1e-3)) * 0 + (p.onGround ? 0 : Math.abs(p.angVel.yaw) * p.spd / G);
 
   // ---- collisions
   collideWalls(p);
+  if (!p.alive) return;
+  collideSolids(p);
   if (!p.alive) return;
   groundContact(p);
   collideCrafts(p);
@@ -162,10 +273,7 @@ function stepPlayer(p, dt) {
   p.smokeT -= dt;
   if (p.smokeT <= 0) {
     p.smokeT = 0.08;
-    const P = p.model.userData.parts;
-    if (p.parts.engine < 0.7) spawnSmoke(worldOf(p, P.engine, 0, 2.5, 5), p.parts.engine < 0.35 ? 0x222222 : 0x666666, 1, p.parts.engine < 0.35);
-    if (p.parts.wingL < 0.6) spawnSmoke(worldOf(p, null, -p.radius * 0.8, 2, 1), 0x555555, 1);
-    if (p.parts.wingR < 0.6) spawnSmoke(worldOf(p, null, p.radius * 0.8, 2, 1), 0x555555, 1);
+    if (p.parts.engine < 0.7 || s.fire) spawnSmoke(worldOf(p, null, 0, 2.5, 5), p.parts.engine < 0.35 ? 0x222222 : 0x666666, 1, p.parts.engine < 0.35);
     if (p.hull < p.hullMax * 0.35) spawnSmoke(worldOf(p, null, 0, 3, 0), 0x333333, 1, true);
   }
   updateCraftVisual(p, dt);
@@ -178,10 +286,10 @@ function updateCraftVisual(p, dt) {
   p.mesh.rotation.set(0, p.yaw, 0);
   p.tilt.rotation.set(p.pitch, 0, p.roll);
   const ud = p.model.userData;
-  const thr = p.input.thr ? 1 : 0.25;
-  for (const f of ud.flames) { f.scale.set(0.8 + thr * 0.4, (0.4 + thr * 1.1 + Math.random() * 0.2) * (p.parts.engine < 0.5 ? 0.5 : 1), 0.8 + thr * 0.4); f.visible = p.alive; }
+  const thr = (p.n1 + p.n1b) / 2;
+  for (const f of ud.flames) { f.scale.set(0.8 + thr * 0.4, (0.3 + thr * 1.1 + (p.sys.ab ? 0.8 : 0)) * (p.parts.engine < 0.5 ? 0.5 : 1), 0.8 + thr * 0.4); f.visible = p.alive && (p.sys.eng1 || p.sys.eng2); }
   if (ud.rotors) for (const r of ud.rotors) r.rotation.y += dt * (p.onGround ? 8 : 30);
-  // damaged wing visibly tilts / droops
+  if (ud.nav) { const bl = p.sys.navLt && p.sys.batt && (Math.sin(G_.time * 8) > 0); ud.nav[0].visible = ud.nav[1].visible = bl; }
   const P = ud.parts;
   P.wingL.rotation.z = (1 - p.parts.wingL) * 0.5; P.wingR.rotation.z = -(1 - p.parts.wingR) * 0.5;
   P.nose.rotation.x = (1 - p.parts.nose) * 0.3;

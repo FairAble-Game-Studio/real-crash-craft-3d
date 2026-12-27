@@ -1,6 +1,6 @@
 
 // ===================== IMPACT PHYSICS, DAMAGE, DESTRUCTION =====================
-const PART_TH = { nose: 'หัว', wingL: 'ปีกซ้าย', wingR: 'ปีกขวา', engine: 'เครื่องยนต์', tail: 'หาง' };
+const PART_EN = { nose: 'NOSE', wingL: 'LEFT WING', wingR: 'RIGHT WING', engine: 'ENGINE', tail: 'TAIL' };
 function armorOf(p) { return p.C.armor; }
 
 // generic impact resolver for players. n = surface normal pointing away from surface toward craft (horizontal or vertical)
@@ -35,7 +35,9 @@ function applyImpact(p, vImpact, n, point, what, side) {
   if (level === 'medium') {
     const part = side === 'nose' ? 'nose' : side === 'left' ? 'wingL' : side === 'right' ? 'wingR' : side === 'tail' ? 'tail' : side === 'bottom' ? 'engine' : 'nose';
     p.parts[part] = Math.max(0.1, p.parts[part] - rand(0.35, 0.6));
-    partTxt = ' · ' + PART_TH[part] + 'เสียหาย';
+    partTxt = ' · ' + PART_EN[part] + ' DAMAGED';
+    if (part === 'engine' || Math.random() < 0.5) p.sys.fire = true;
+    if (p.ui) p.ui.glassDmg = Math.min(2, (p.ui.glassDmg || 0) + 1);
     // break off a small sub-piece
     spawnDebrisPiece(p, point, part, 0.45);
     // angular recoil spin
@@ -43,8 +45,8 @@ function applyImpact(p, vImpact, n, point, what, side) {
   } else {
     p.angVel.yaw += rand(-1, 1) * vImpact * 0.02;
   }
-  const label = level === 'light' ? '💥 ชนเบา' : '💥 ชนแรง';
-  toast(p, label + ' ' + kmh + ' km/h (~' + gF + ' G) (-' + dmg + '% ตัวถัง)' + partTxt, level === 'medium' ? 2.6 : 1.8);
+  const label = level === 'light' ? ' LIGHT IMPACT' : ' MEDIUM CRASH';
+  toast(p, label + ' ' + kmh + ' km/h (~' + gF + ' G) (-' + dmg + '% HULL)' + partTxt, level === 'medium' ? 2.6 : 1.8);
   if (p.hull <= 0) { p.hull = 0; destroyCraft(p, rec, point); }
   return level;
 }
@@ -85,15 +87,24 @@ function groundContact(p) {
   const vy = p.vel.y;
   p.pos.y = 0;
   if (p.onGround) { p.vel.y = 0; return; }
+  if (vy > 0.5) return; // just rotated / lifting off: climbing away from the runway
   const vImpact = -vy;
   p.onGround = true; p.vel.y = 0;
+  if (!p.sys.gear) {
+    const pt = p.pos.clone(); pt.y = 0.3;
+    toast(p, ' GEAR UP LANDING! BELLY SCRAPE', 2.2);
+    applyImpact(p, Math.max(vImpact, 9) + 4, new THREE.Vector3(0, 1, 0), pt, 'belly', 'bottom');
+    burst(pt, 0xffc040, 30, 16, 0.8);
+    p.lastLand = { v: vImpact, soft: false, t: G_.time };
+    return;
+  }
   const point = p.pos.clone(); point.y = 0.3;
   if (vImpact < 7) {
-    if (p.wasAir) { toast(p, '✅ ลงจอดนิ่มนวล! Soft landing (' + (vImpact * 3.6).toFixed(0) + ' km/h)'); if (vImpact > 1) SND.bump(); }
+    if (p.wasAir) { toast(p, ' SOFT LANDING (' + (vImpact * 3.6).toFixed(0) + ' km/h down)'); if (vImpact > 1) SND.bump(); }
     p.wasAir = false; p.lastLand = { v: vImpact, soft: true, t: G_.time };
     onLanded(p, true, vImpact);
   } else if (vImpact <= 11) {
-    p.wasAir = false; toast(p, '⚠️ ลงจอดกระแทก Hard landing ' + Math.round(vImpact * 3.6) + ' km/h'); SND.bump(); burst(point, 0xccbb99, 10, 8, 0.5); addShake(p, 0.3);
+    p.wasAir = false; toast(p, ' HARD LANDING ' + Math.round(vImpact * 3.6) + ' km/h'); SND.bump(); burst(point, 0xccbb99, 10, 8, 0.5); addShake(p, 0.3);
     p.lastLand = { v: vImpact, soft: false, t: G_.time };
     onLanded(p, false, vImpact);
   } else {
@@ -195,10 +206,10 @@ function destroyCraft(p, rec, point) {
 }
 function respawnPlayer(p) {
   if (p.alive) { // repair in place if not crashed: reset to pad area
-    resetPlayer(p, true); toast(p, '🔄 ซ่อมยานเรียบร้อย'); return;
+    resetPlayer(p, true); toast(p, ' REPAIRED — HULL 100%'); return;
   }
   resetPlayer(p, true);
-  toast(p, '🔄 ซ่อมยาน / เกิดใหม่! Hull 100%');
+  toast(p, ' REPAIR / RESPAWN — HULL 100%');
   SND.ok();
 }
 

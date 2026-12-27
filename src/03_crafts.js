@@ -1,6 +1,7 @@
 
 // ===================== CRAFT MODELS (nose points to -Z) =====================
 function mat(color, o) { return new THREE.MeshStandardMaterial(Object.assign({ color, metalness: 0.45, roughness: 0.45 }, o || {})); }
+const dark0 = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.5, roughness: 0.5 });
 const GLASS = new THREE.MeshStandardMaterial({ color: 0x7fd4ff, metalness: 0.2, roughness: 0.1, transparent: true, opacity: 0.8 });
 function addMesh(parent, geo, m, x, y, z, rx, ry, rz) { const me = new THREE.Mesh(geo, m); me.position.set(x || 0, y || 0, z || 0); if (rx) me.rotation.x = rx; if (ry) me.rotation.y = ry; if (rz) me.rotation.z = rz; parent.add(me); return me; }
 
@@ -86,6 +87,34 @@ function buildCraft(idx, tint) {
     addMesh(tail, new THREE.BoxGeometry(0.4, 2.6, 2.2), red, 0, 4.8, 4.4);
     addMesh(engine, new THREE.CylinderGeometry(0.8, 0.9, 2, 10), mat(0x555), 0, 2.6, 5.2, Math.PI / 2); addFlame(0, 2.6, 6.2, 0.9);
     radius = 6.5;
+  } else if (C.id === 'b737' || C.id === 'a380') {
+    const big = C.id === 'a380';
+    const L = big ? 30 : 22, R = big ? 3.4 : 2.0, span = big ? 34 : 17;
+    const hull = mat(0xf4f6f8, { metalness: 0.35, roughness: 0.4 }), liv = mat(accent || (big ? 0xb08d2a : 0x1f4fa3), { metalness: 0.3, roughness: 0.5 });
+    const fy = R + 1.6;
+    mk(new THREE.CylinderGeometry(R, R, L, 20), hull, 0, fy, 0, Math.PI / 2);
+    addMesh(nose, new THREE.SphereGeometry(R, 18, 12), hull, 0, fy, -L / 2).scale.set(1, 0.95, big ? 1.3 : 1.5);
+    addMesh(nose, new THREE.BoxGeometry(R * 1.1, R * 0.32, 0.2), GLASS, 0, fy + R * 0.35, -L / 2 - R * (big ? 1.0 : 1.15));
+    mk(new THREE.ConeGeometry(R, L * 0.28, 20), hull, 0, fy + R * 0.25, L / 2 + L * 0.12, Math.PI / 2 + 0.12);
+    // cheatline / livery stripe and windows
+    mk(new THREE.BoxGeometry(R * 2.02, R * 0.28, L * 0.98), liv, 0, fy - R * 0.15, 0);
+    const winM = new THREE.MeshBasicMaterial({ color: 0x1b2a3a });
+    for (let k = 0; k < (big ? 22 : 16); k++) { const z = -L / 2 + 2 + k * (L - 4) / (big ? 21 : 15); mk(new THREE.BoxGeometry(0.08, 0.32, 0.26), winM, R + 0.01, fy + R * 0.3, z); mk(new THREE.BoxGeometry(0.08, 0.32, 0.26), winM, -R - 0.01, fy + R * 0.3, z); if (big) { mk(new THREE.BoxGeometry(0.08, 0.3, 0.26), winM, R * 0.93, fy + R * 0.85, z); mk(new THREE.BoxGeometry(0.08, 0.3, 0.26), winM, -R * 0.93, fy + R * 0.85, z); } }
+    // swept wings
+    for (const s of [-1, 1]) {
+      const w = s < 0 ? wingL : wingR;
+      const wing = addMesh(w, new THREE.BoxGeometry(span, 0.35, big ? 7 : 4.6), hull, s * (span / 2 + R * 0.6), fy - R * 0.55, 1.5);
+      wing.rotation.y = s * 0.42; wing.rotation.z = s * 0.06;
+      addMesh(w, new THREE.BoxGeometry(0.25, big ? 2.2 : 1.4, 1.6), liv, s * (span + R * 0.4), fy + (big ? 0.2 : 0.0), 1.5 + span * 0.42);
+      // under-wing nacelles
+      const nac = (x, z) => { addMesh(w, new THREE.CylinderGeometry(big ? 1.35 : 1.05, big ? 1.25 : 0.95, big ? 5 : 4, 14), mat(0xd0d6dc, { metalness: 0.6 }), x, fy - R * 0.55 - (big ? 1.9 : 1.5), z, Math.PI / 2); addMesh(w, new THREE.CylinderGeometry(big ? 1.2 : 0.9, big ? 1.2 : 0.9, 0.3, 14), dark0, x, fy - R * 0.55 - (big ? 1.9 : 1.5), z - (big ? 2.5 : 2), Math.PI / 2); addMesh(w, new THREE.BoxGeometry(0.4, 1.2, 2.2), hull, x, fy - R * 0.55 - 0.8, z + 0.5); addFlame(x, fy - R * 0.55 - (big ? 1.9 : 1.5), z + (big ? 2.6 : 2.1), big ? 0.9 : 0.7); };
+      nac(s * (R + span * 0.32), 0.2);
+      if (big) nac(s * (R + span * 0.62), 2.6);
+    }
+    // tail fin + horizontal stabilizers
+    const fin = addMesh(tail, new THREE.BoxGeometry(0.4, big ? 9 : 6.5, big ? 7 : 5), liv, 0, fy + R + (big ? 4 : 2.8), L / 2 + L * 0.12); fin.rotation.x = -0.45;
+    addMesh(tail, new THREE.BoxGeometry(big ? 18 : 11, 0.3, big ? 4 : 2.8), hull, 0, fy + R * 0.6, L / 2 + L * 0.16);
+    radius = big ? 17 : 11; gear = 1.6;
   } else { // phantom
     const hull = mat(0x23203a, { metalness: 0.8, roughness: 0.3 }), pu = mat(accent || 0x7e57c2, { emissive: 0x311b92, emissiveIntensity: 0.4 });
     mk(new THREE.SphereGeometry(2.2, 16, 10), hull, 0, 1.8, 0).scale.set(1.4, 0.45, 3.2);

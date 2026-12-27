@@ -32,18 +32,18 @@ function cfgNow() { return { mode: S.mode }; }
 function sendLobby() { netSend({ t: 'lobby', ros: NET.ros, cfg: cfgNow(), st: NET.started }); }
 function openLobby(msg) { G_.online = true; $('lbCode').textContent = NET.code; $('lbMsg').textContent = msg || ''; renderLobby(); show('lobby'); }
 function renderLobby() {
-  $('lbRos').innerHTML = NET.ros.map((r) => { const c = CRAFTS[clamp(r.craft | 0, 0, CRAFTS.length - 1)]; return '<div>' + ['🔵', '🔴', '🟢', '🟠'][r.slot % 4] + ' P' + (r.slot + 1) + ' · ' + c.em + ' ' + c.th + (r.id === NET.id ? ' (คุณ)' : '') + '</div>'; }).join('') || '<div>กำลังเชื่อมต่อ...</div>';
+  $('lbRos').innerHTML = NET.ros.map((r) => { const c = CRAFTS[clamp(r.craft | 0, 0, CRAFTS.length - 1)]; return '<div>' + ['', '', '', ''][r.slot % 4] + ' P' + (r.slot + 1) + ' · ' + c.em + ' ' + c.en + (r.id === NET.id ? ' (YOU)' : '') + '</div>'; }).join('') || '<div>CONNECTING...</div>';
   const c = NET.isHost ? cfgNow() : (NET.cfg || cfgNow());
   const md = MODES.find((m) => m.id === c.mode) || MODES[0];
-  $('lbInfo').textContent = md.em + ' ' + md.th + ' · ' + md.en;
-  $('lbGo').style.display = NET.isHost ? '' : 'none'; if (!NET.isHost && !$('lbMsg').textContent) $('lbMsg').textContent = 'รอหัวหน้าห้องกดเริ่ม...';
+  $('lbInfo').textContent = md.em + ' ' + md.en.toUpperCase();
+  $('lbGo').style.display = NET.isHost ? '' : 'none'; if (!NET.isHost && !$('lbMsg').textContent) $('lbMsg').textContent = 'WAITING FOR HOST TO LAUNCH...';
 }
 function makeRoom() { audioInit(); netLeave(); G_.online = true; NET.isHost = true; NET.code = genCode(); NET.slot = 0; NET.started = false; NET.ros = [{ id: NET.id, slot: 0, craft: S.craft }]; openLobby(''); netConnect(sendLobby); }
 function joinRoom(code) {
-  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); if (code.length !== 4) { $('joinErr').textContent = 'ใส่รหัสให้ครบ 4 ตัวนะ'; return; }
+  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); if (code.length !== 4) { $('joinErr').textContent = 'Please enter the full 4-character code'; return; }
   audioInit(); netLeave(); G_.online = true; NET.isHost = false; NET.code = code; NET.slot = -1; NET.ros = [];
-  hide('joinOv'); openLobby('กำลังเข้าห้อง...'); let n = 0; netConnect(() => netSend({ t: 'hello', craft: S.craft }));
-  clearInterval(NET.helloT); NET.helloT = setInterval(() => { if (NET.slot >= 0 || !NET.code) { clearInterval(NET.helloT); return; } n++; if (NET.joined) netSend({ t: 'hello', craft: S.craft }); if (n === 6) $('lbMsg').textContent = 'ยังไม่เจอห้องนี้ ลองเช็กรหัสอีกครั้งนะ'; }, 1500);
+  hide('joinOv'); openLobby('JOINING ROOM...'); let n = 0; netConnect(() => netSend({ t: 'hello', craft: S.craft }));
+  clearInterval(NET.helloT); NET.helloT = setInterval(() => { if (NET.slot >= 0 || !NET.code) { clearInterval(NET.helloT); return; } n++; if (NET.joined) netSend({ t: 'hello', craft: S.craft }); if (n === 6) $('lbMsg').textContent = 'ROOM NOT FOUND — CHECK THE CODE AND TRY AGAIN'; }, 1500);
 }
 function handleNet(m) {
   if (m.t === 'hello') {
@@ -55,7 +55,7 @@ function handleNet(m) {
   } else if (m.t === 'lobby') {
     if (NET.isHost) return; NET.ros = m.ros || []; NET.cfg = m.cfg; const me = NET.ros.find((x) => x.id === NET.id); NET.slot = me ? me.slot : -1; renderLobby();
   } else if (m.t === 'full') {
-    $('lbMsg').textContent = 'ห้องเต็มแล้ว (4 คน)';
+    $('lbMsg').textContent = 'ROOM IS FULL (4 PLAYERS)';
   } else if (m.t === 'start') {
     if (NET.isHost) return; NET.started = true; NET.ros = m.ros || NET.ros; NET.cfg = m.cfg; hide('lobby');
     startGame({ online: true, mode: m.cfg.mode });
@@ -99,13 +99,16 @@ function netBroadcastState(dt) {
 }
 
 // ===================== MENU =====================
+const STARTS = [{ id: 'ready', em: '', en: 'START: READY', d: 'Power & engines ON · throttle 0% · park brake SET' }, { id: 'cold', em: '', en: 'START: COLD & DARK', d: 'Everything OFF — start up like a real pilot' }];
 function renderMenu() {
-  $('modeGrid').innerHTML = MODES.map((m) => '<div class="card' + (S.mode === m.id ? ' on' : '') + '" data-m="' + m.id + '"><span class="em">' + m.em + '</span>' + m.th + '<span class="en">' + m.en + '</span></div>').join('');
-  $('craftGrid').innerHTML = CRAFTS.map((c, i) => '<div class="card' + (S.craft === i ? ' on' : '') + '" data-c="' + i + '"><span class="em">' + c.em + '</span>' + c.th + '<span class="en">' + c.en + '</span><span class="st">❤️' + c.hull + ' · 🧑‍🚀' + c.pax + ' · ⚡' + Math.round(c.vmax * 3.6) + 'km/h</span></div>').join('');
+  $('startGrid').innerHTML = STARTS.map((m) => '<div class="card' + (S.start === m.id ? ' on' : '') + '" data-s="' + m.id + '"><span class="em">' + m.em + '</span>' + m.en + '<span class="en">' + m.d + '</span></div>').join('');
+  $('modeGrid').innerHTML = MODES.map((m) => '<div class="card' + (S.mode === m.id ? ' on' : '') + '" data-m="' + m.id + '"><span class="em">' + m.em + '</span>' + m.en.toUpperCase() + '<span class="en">' + m.en + '</span></div>').join('');
+  $('craftGrid').innerHTML = CRAFTS.map((c, i) => '<div class="card' + (S.craft === i ? ' on' : '') + '" data-c="' + i + '">' + c.en.toUpperCase() + '<span class="en">' + c.en + '</span><span class="st">' + c.hull + ' · ' + c.pax + ' · ' + Math.round(c.vmax * 3.6) + 'km/h</span></div>').join('');
   const c = CRAFTS[S.craft], m = MODES.find((x) => x.id === S.mode);
-  $('selInfo').textContent = m.em + ' ' + m.th + ' · ' + c.em + ' ' + c.th + ' (' + c.en + ') — ' + c.desc;
+  $('selInfo').textContent = m.em + ' ' + m.en.toUpperCase() + ' · ' + c.em + ' ' + c.en + ' — ' + c.desc + ' · START: ' + (S.start === 'cold' ? 'COLD & DARK' : 'READY');
 }
 $('modeGrid').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c) return; S.mode = c.dataset.m; saveS(); renderMenu(); if (NET.isHost && NET.code) sendLobby(); });
+$('startGrid').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c) return; S.start = c.dataset.s; saveS(); renderMenu(); });
 $('craftGrid').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c) return; S.craft = +c.dataset.c; saveS(); renderMenu(); if (NET.code && !NET.isHost) netSend({ t: 'hello', craft: S.craft }); if (NET.isHost) { const r = NET.ros.find((x) => x.id === NET.id); if (r) r.craft = S.craft; sendLobby(); } });
 $('b1p').onclick = () => { audioInit(); startGame({ split: false, mode: S.mode }); };
 $('b2p').onclick = () => { audioInit(); startGame({ split: true, mode: S.mode }); };
@@ -117,13 +120,13 @@ $('joinGo').onclick = () => joinRoom($('codeIn').value);
 $('codeIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom($('codeIn').value); });
 $('lbLeave').onclick = () => { if (G_.online) netSend({ t: 'bye' }); netLeave(); hide('lobby'); };
 $('lbGo').onclick = () => { if (!NET.isHost) return; NET.started = true; NET.cfg = cfgNow(); netSend({ t: 'start', cfg: NET.cfg, ros: NET.ros }); hide('lobby'); startGame({ online: true, mode: S.mode }); };
-$('lbCopy').onclick = () => { try { navigator.clipboard.writeText(NET.code); $('lbMsg').textContent = 'คัดลอกรหัสแล้ว: ' + NET.code; } catch (e) {} };
-$('lbLink').onclick = () => { const u = location.origin + location.pathname + '?room=' + NET.code; try { if (navigator.share) navigator.share({ title: 'Real Crash Craft 3D', url: u }); else navigator.clipboard.writeText(u); $('lbMsg').textContent = 'ลิงก์: ' + u; } catch (e) {} };
+$('lbCopy').onclick = () => { try { navigator.clipboard.writeText(NET.code); $('lbMsg').textContent = 'CODE COPIED: ' + NET.code; } catch (e) {} };
+$('lbLink').onclick = () => { const u = location.origin + location.pathname + '?room=' + NET.code; try { if (navigator.share) navigator.share({ title: 'Real Crash Craft 3D', url: u }); else navigator.clipboard.writeText(u); $('lbMsg').textContent = 'LINK: ' + u; } catch (e) {} };
 $('pauseBtn').onclick = () => togglePause();
 $('pGo').onclick = () => togglePause();
 $('pMenu').onclick = () => { hide('pauseOv'); G_.paused = false; toMenu(); };
 
-function togglePause() { if (!G_.running) return; G_.paused = !G_.paused; if (G_.paused) { $('pInfo').textContent = MODES.find((m) => m.id === G_.mode).th; show('pauseOv'); } else hide('pauseOv'); }
+function togglePause() { if (!G_.running) return; G_.paused = !G_.paused; if (G_.paused) { $('pInfo').textContent = MODES.find((m) => m.id === G_.mode).en.toUpperCase(); show('pauseOv'); } else hide('pauseOv'); }
 function toMenu() {
   G_.running = false; G_.paused = false; G_.tutorial = false; $('tutBox').style.display = 'none';
   if (G_.online) { netSend({ t: 'bye' }); netLeave(); }

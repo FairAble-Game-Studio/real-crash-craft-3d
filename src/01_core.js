@@ -9,39 +9,42 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const rand = (a, b) => a + Math.random() * (b - a);
 const wrapPi = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
-const HALF = 600;          // arena half size (1200m x 1200m)
+const HALF = 1e9;          // infinite open world (no perimeter walls)
+const AIRSPACE = 1e7;
 const WALL_H = 160;        // perimeter wall height
-const CEIL_Y = 155;        // soft altitude ceiling
+const CEIL_Y = 11000;        // soft altitude ceiling
 const G = 9.81;
 const PCOLS = [0x2f8fff, 0xff4b3e, 0x3ccf6a, 0xffa726];
 const PNAMES = ['P1', 'P2', 'P3', 'P4'];
 
 const CRAFTS = [
-  { id: 'shuttle', em: '🚐', th: 'สกายชัตเทิล', en: 'Sky Shuttle', mass: 1.0, acc: 17, vmax: 62, turn: 1.5, hull: 100, armor: 1.0, pax: 12, lift: 1.0, desc: 'สมดุล เหมาะส่งผู้โดยสาร' },
-  { id: 'viper', em: '⚡', th: 'ไวเปอร์ อินเตอร์เซปเตอร์', en: 'Viper Interceptor', mass: 0.7, acc: 26, vmax: 92, turn: 2.2, hull: 70, armor: 0.75, pax: 2, lift: 1.15, desc: 'เร็ว คล่อง ตัวถังบาง' },
-  { id: 'titan', em: '🚛', th: 'ไททัน ขนส่งหนัก', en: 'Titan Heavy Transport', mass: 2.4, acc: 11, vmax: 46, turn: 0.95, hull: 190, armor: 1.7, pax: 24, lift: 0.85, desc: 'เกราะหนา จุ 24 คน แรงเฉื่อยเยอะ' },
-  { id: 'valkyrie', em: '🚁', th: 'วาลคิรี กันชิป', en: 'Valkyrie Gunship', mass: 1.4, acc: 16, vmax: 66, turn: 1.4, hull: 150, armor: 1.35, pax: 6, lift: 1.0, desc: 'อาวุธแรง เกราะดี' },
-  { id: 'rescue', em: '🚑', th: 'เรสคิว VTOL', en: 'Rescue VTOL', mass: 0.95, acc: 15, vmax: 55, turn: 1.6, hull: 110, armor: 1.1, pax: 10, lift: 1.25, desc: 'ลอยนิ่งง่าย ลงจอดนุ่ม' },
-  { id: 'phantom', em: '🛸', th: 'แฟนธอม สเตลท์', en: 'Phantom Stealth', mass: 0.8, acc: 28, vmax: 86, turn: 1.9, hull: 85, armor: 0.85, pax: 4, lift: 1.1, desc: 'เพรียว แรงขับสูง' },
+  { id: 'shuttle', em: '', en: 'Sky Shuttle', mass: 1.0, acc: 17, vmax: 62, turn: 1.5, hull: 100, armor: 1.0, pax: 12, lift: 1.0, desc: 'Balanced, great for passengers' },
+  { id: 'viper', em: '', en: 'Viper Interceptor', mass: 0.7, acc: 26, vmax: 92, turn: 2.2, hull: 70, armor: 0.75, pax: 2, lift: 1.15, desc: 'Fast & agile, light hull' },
+  { id: 'titan', em: '', en: 'Titan Heavy Transport', mass: 2.4, acc: 11, vmax: 46, turn: 0.95, hull: 190, armor: 1.7, pax: 24, lift: 0.85, desc: 'Heavy armor, 24 passengers, big inertia' },
+  { id: 'valkyrie', em: '', en: 'Valkyrie Gunship', mass: 1.4, acc: 16, vmax: 66, turn: 1.4, hull: 150, armor: 1.35, pax: 6, lift: 1.0, desc: 'Strong weapons & armor' },
+  { id: 'rescue', em: '', en: 'Rescue VTOL', mass: 0.95, acc: 15, vmax: 55, turn: 1.6, hull: 110, armor: 1.1, pax: 10, lift: 1.25, desc: 'Easy stable flight & soft landing' },
+  { id: 'phantom', em: '', en: 'Phantom Stealth', mass: 0.8, acc: 28, vmax: 86, turn: 1.9, hull: 85, armor: 0.85, pax: 4, lift: 1.1, desc: 'Sleek, high thrust' },
+  { id: 'b737', em: '', en: 'B737 Airliner', mass: 2.0, acc: 12, vmax: 78, turn: 1.0, hull: 170, armor: 1.4, pax: 160, lift: 1.0, desc: 'Twin-engine narrowbody passenger jet, 160 PAX' },
+  { id: 'a380', em: '', en: 'A380 Jumbo', mass: 3.2, acc: 10, vmax: 74, turn: 0.8, hull: 240, armor: 1.9, pax: 320, lift: 0.95, desc: 'Four-engine widebody jumbo, 320 PAX, heavy inertia' },
 ];
 const MODES = [
-  { id: 'pax', em: '🧑‍🚀', th: 'ส่งผู้โดยสาร', en: 'Passenger Transport' },
-  { id: 'combat', em: '⚔️', th: 'สู้รบ', en: 'Combat' },
-  { id: 'all', em: '🌟', th: 'รวมทุกอย่าง', en: 'All-in-One' },
+  { id: 'pax', em: '', en: 'Passenger Transport' },
+  { id: 'combat', em: '', en: 'Combat' },
+  { id: 'all', em: '', en: 'All-in-One' },
 ];
 const PADS = [
-  { id: 'alpha', th: 'ฐาน Alpha', en: 'Alpha', x: 0, z: -330, col: 0x2fe07a },
-  { id: 'bravo', th: 'ฐาน Bravo', en: 'Bravo', x: 330, z: 0, col: 0x33b5ff },
-  { id: 'charlie', th: 'ฐาน Charlie', en: 'Charlie', x: 0, z: 330, col: 0xffc23a },
-  { id: 'delta', th: 'ฐาน Delta', en: 'Delta', x: -330, z: 0, col: 0xff6bd6 },
+  { id: 'alpha', en: 'Alpha', x: 760, z: 520, col: 0x2fe07a },
+  { id: 'bravo', en: 'Bravo', x: 3600, z: 230, col: 0x33b5ff },
+  { id: 'charlie', en: 'Charlie', x: 230, z: -3600, col: 0xffc23a },
+  { id: 'delta', en: 'Delta', x: -3600, z: 230, col: 0xff6bd6 },
 ];
-const PAD_R = 30;
+const PAD_R = 70;
 
-const S = { craft: 0, mode: 'pax', stab: true };
-try { const o = JSON.parse(localStorage.getItem('realcraft_s') || 'null'); if (o) { if (o.craft >= 0 && o.craft < CRAFTS.length) S.craft = o.craft; if (MODES.some((m) => m.id === o.mode)) S.mode = o.mode; if (typeof o.stab === 'boolean') S.stab = o.stab; } } catch (e) {}
+const S = { craft: 0, mode: 'pax', stab: true, start: 'ready' };
+try { const o = JSON.parse(localStorage.getItem('realcraft_s') || 'null'); if (o) { if (o.craft >= 0 && o.craft < CRAFTS.length) S.craft = o.craft; if (MODES.some((m) => m.id === o.mode)) S.mode = o.mode; if (typeof o.stab === 'boolean') S.stab = o.stab; if (o.start === 'cold' || o.start === 'ready') S.start = o.start; } } catch (e) {}
 function saveS() { try { localStorage.setItem('realcraft_s', JSON.stringify(S)); } catch (e) {} }
 
-const G_ = { running: false, paused: false, split: false, online: false, players: [], remotes: {}, enemies: [], debris: [], shots: [], missiles: [], parts: [], fx: [], time: 0, tutorial: false, shake: [0, 0], mode: 'pax', delivered: 0, coins: 0, stars: 0, kills: 0, camMode: ['chase', 'chase'], crashes: 0 };
+const G_ = { running: false, paused: false, split: false, online: false, players: [], remotes: {}, enemies: [], debris: [], shots: [], missiles: [], parts: [], fx: [], time: 0, tutorial: false, shake: [0, 0], mode: 'pax', delivered: 0, coins: 0, stars: 0, kills: 0, crashes: 0 };
 
 // ---------------- audio (WebAudio synth) ----------------
 const AU = { ctx: null, master: null, eng: [] };
