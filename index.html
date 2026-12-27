@@ -122,14 +122,29 @@ canvas.glass{position:absolute;inset:0;width:100%;height:100%;pointer-events:non
 #pauseBtn{position:fixed;top:calc(4px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:25;background:#06182acc;border:1.5px solid #ffffff55;border-radius:9px;padding:3px 9px;font-weight:900;font-size:13px;display:none}
 .splitLine{position:absolute;background:#ffd23f;pointer-events:none}
 @media (max-height:430px){#mTop h1{font-size:17px}.big{padding:6px 4px;font-size:13px}.sm{padding:5px 4px}.card{min-height:46px}.card .em{font-size:18px}}
+
+#schoolBar{display:none;position:fixed;left:50%;transform:translateX(-50%);top:46px;z-index:34;width:min(720px,96vw);background:#071a2cf0;border:2px solid #ffd23f;border-radius:12px;padding:6px 10px;color:#fff;text-align:center;pointer-events:auto;box-shadow:0 4px 18px #000a}
+#schoolTitle{font-weight:900;font-size:13px;color:#ffd23f;letter-spacing:.3px}
+#schoolText{font-size:12px;font-weight:700;margin-top:2px}
+#schoolProg{font-size:12px;font-weight:800;color:#7CFC9A;margin-top:2px}
+#schoolBar button{margin:4px 3px 0;background:#1d4a70;border:1.5px solid #6fb6e8;color:#fff;border-radius:8px;padding:3px 12px;font-weight:800;font-size:11px;pointer-events:auto;touch-action:manipulation}
+.school-hi{outline:3px solid #ffe14d !important;box-shadow:0 0 0 3px #ffe14d, 0 0 18px 6px #ffd23fcc !important;animation:schoolPulse .8s ease-in-out infinite alternate;position:relative;z-index:3}
+@keyframes schoolPulse{from{filter:brightness(1)}to{filter:brightness(1.6)}}
+#schoolGrad{display:none;position:fixed;inset:0;z-index:60;background:#000a;align-items:center;justify-content:center}
+#schoolGrad .box{background:#0d2740;border:3px solid #ffd23f;border-radius:16px;padding:18px 22px;text-align:center;color:#fff;max-width:92vw}
+#schoolGrad h2{color:#ffd23f;font-size:20px;margin-bottom:6px}
+#schoolGrad button{margin:8px 4px 0;padding:8px 14px;border-radius:10px;font-weight:900;background:#1f8a4c;color:#fff;border:0}
 </style>
 </head>
 <body>
+<div id="schoolBar"><div id="schoolTitle"></div><div id="schoolText"></div><div id="schoolProg"></div><button id="schoolNext">NEXT</button><button id="schoolRestart">RESTART</button></div>
+<div id="schoolGrad"><div class="box"><h2>FLIGHT SCHOOL COMPLETE - PILOT LICENSE EARNED!</h2><div>You completed all 12 instructor steps by hand.</div><button id="schoolFree">FLY FREE</button><button id="schoolReplay">REPLAY LESSON</button></div></div>
+
 <div class="extcam" id="extcam"><span id="extcamLbl">TAIL CAM</span><button id="extcamBtn">EXT CAM: TAIL</button></div>
 <canvas id="gl"></canvas>
 <div id="hud"></div><button id="pauseBtn" class="hidden">PAUSE</button><div id="flash"></div><div id="tutBox"></div>
-<div id="menu"> <div id="mTop"><h1> <b>Real Crash Craft</b> 3D</h1><div class="sub">Open World Airports · Real Cockpit Flight Sim · Passenger &amp; Combat · 1–4 Players</div></div> <div id="panel"> <div id="mScroll"> <div class="gh">GAME MODE</div> <div class="grid" id="modeGrid"></div> <div class="gh">MAP</div> <div class="grid maps" id="mapGrid"></div> <div class="gh">CHOOSE CRAFT</div> <div class="tabs" id="catTabs"></div> <div class="grid" id="craftGrid"></div> <div class="gh">START STATE</div> <div class="grid two" id="startGrid"></div> <div class="gh">HOW TO FLY</div> <div class="how"> <b>THROTTLE LEVER</b>: drag it up slowly (or press <b>THROT +</b>). It stays where you set it and the engines spool up gradually (<b>N1 %</b>). Release <b>PARK BRK</b> first!<br> <b>FLIGHT STICK</b>: push up/down to pitch, left/right to <b>bank</b> — the craft turns by banking, like a real aircraft. <b>YAW L / YAW R</b> = rudder pedals.<br> <b>TAKEOFF</b>: throttle up, gain speed, pull the stick back gently. <b>LANDING</b>: <b>GEAR DN</b>, <b>FLAPS</b>, slow descent, touch down softly.<br> <b>SAS</b> = stabilizer assist (ON by default). Turn it OFF for raw manual flying.<br> Keyboard: <b>W/S</b> throttle · <b>Arrows</b> stick (pitch/bank) · <b>Q/E</b> yaw · <b>B</b> park brake · <b>G</b> gear · <b>F</b> flaps · <b>X</b> airbrake · <b>Space</b> cannon · <b>M</b> missile · <b>R</b> repair<br> Main goals: <b>deliver passengers</b> and <b>combat</b>. Crashes use real impact physics!
-      </div> </div> <div id="selInfo"></div> <div id="mFoot"> <div class="row"><button class="big pu" id="bTut"> TUTORIAL</button><button class="big gr" id="b1p"> 1P SOLO</button><button class="big" id="b2p" style="background:linear-gradient(180deg,#ff9f2e,#e06a00);box-shadow:0 3px 0 #8a3f00"> 2P SPLIT</button></div> <div class="row"><button class="sm or" id="bMake"> CREATE ROOM (ONLINE 2–4P)</button><button class="sm or" id="bJoin"> JOIN ROOM</button></div> </div> </div>
+<div id="menu"> <div id="mTop"><h1> <b>Real Crash Craft</b> 3D</h1><div class="sub">Open World Airports · Real Cockpit Flight Sim · Passenger &amp; Combat · 1–4 Players</div></div> <div id="panel"> <div id="mScroll"> <div class="gh">GAME MODE</div> <div class="grid" id="modeGrid"></div> <div class="gh">MAP</div> <div class="grid maps" id="mapGrid"></div> <div class="gh">CHOOSE CRAFT</div> <div class="tabs" id="catTabs"></div> <div class="grid" id="craftGrid"></div> <div class="gh">START STATE</div> <div class="grid two" id="startGrid"></div> <div class="gh">HOW TO FLY</div> <div class="how"> <b>THROTTLE LEVER</b>: drag it up slowly (or press <b>THROT +</b>). It stays where you set it and the engines spool up gradually (<b>N1 %</b>). Release <b>PARK BRK</b> first!<br> <b>FLIGHT STICK</b>: push up/down to pitch, left/right to <b>bank</b> — the craft turns by banking, like a real aircraft. <b>YAW L / YAW R</b> = rudder pedals.<br> <b>TAKEOFF</b>: throttle up, gain speed, pull the stick back gently. <b>LANDING</b>: <b>GEAR DN</b>, <b>FLAPS</b>, slow descent, touch down softly.<br> Flight controls are fully manual: there is no auto-assist.<br> Keyboard: <b>W/S</b> throttle · <b>Arrows</b> stick (pitch/bank) · <b>Q/E</b> yaw · <b>B</b> park brake · <b>G</b> gear · <b>F</b> flaps · <b>X</b> airbrake · <b>Space</b> cannon · <b>M</b> missile · <b>R</b> repair<br> Main goals: <b>deliver passengers</b> and <b>combat</b>. Crashes use real impact physics!
+      </div> </div> <div id="selInfo"></div> <div id="mFoot"> <div class="row"><button class="big pu" id="bTut"> FLIGHT SCHOOL</button><button class="big gr" id="b1p"> 1P SOLO</button><button class="big" id="b2p" style="background:linear-gradient(180deg,#ff9f2e,#e06a00);box-shadow:0 3px 0 #8a3f00"> 2P SPLIT</button></div> <div class="row"><button class="sm or" id="bMake"> CREATE ROOM (ONLINE 2–4P)</button><button class="sm or" id="bJoin"> JOIN ROOM</button></div> </div> </div>
 </div>
 <div class="ov hidden" id="joinOv"><div class="box"><h2> JOIN ROOM</h2><div class="sub">Enter the 4-letter Room Code</div><input id="codeIn" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><div class="err" id="joinErr"></div><button class="big" id="joinGo">JOIN</button><button class="sm re" id="joinX">CLOSE</button></div></div>
 <div class="ov hidden" id="lobby"><div class="box"><div class="sub"><span class="dot" id="netDot"></span>ROOM CODE (2–4 PLAYERS)</div><div class="code" id="lbCode">----</div> <div class="row"><button class="sm or" id="lbCopy"> COPY CODE</button><button class="sm or" id="lbLink"> SHARE LINK</button></div> <div class="ros" id="lbRos"></div><div class="sub" id="lbInfo"></div><div class="err" id="lbMsg"></div> <button class="big gr" id="lbGo"> LAUNCH FLIGHT</button><button class="sm re" id="lbLeave"> LEAVE ROOM</button></div></div>
@@ -1136,7 +1151,7 @@ function makeInput() { return { pitchUp: false, pitchDn: false, rollL: false, ro
 
 function defaultSys(cold) {
   const on = !cold;
-  return { batt: on, avionics: on, eng1: on, eng2: on, parkBrk: true, gear: true, flaps: 0, airbrake: false, rev: false, ab: false, sas: S.stab, navLt: on, landLt: false, door: false, seatbelt: false, masterArm: false, fire: false };
+  return { batt: on, avionics: on, eng1: on, eng2: on, parkBrk: true, gear: true, flaps: 0, airbrake: false, rev: false, ab: false, sas: false, navLt: on, landLt: false, door: false, seatbelt: false, masterArm: false, fire: false };
 }
 
 function createPlayer(slot, craftIdx, local) {
@@ -1305,7 +1320,7 @@ function stepPlayer(p, dt) {
     if (!s.gear && gh > 2) { p.bellyScrape = true; p.hull -= dt * 2.5 * p.hullMax / 100 / C.armor; p.scrapeT -= dt; if (p.scrapeT <= 0) { p.scrapeT = 0.12; burst(p.pos.clone().add(new THREE.Vector3(0, 0.3, 0)), 0xffc040, 4, 10, 0.5); SND.scrape(); } p.vel.x *= Math.exp(-1.5 * dt); p.vel.z *= Math.exp(-1.5 * dt); if (p.hull <= 0) { p.hull = 0; destroyCraft(p, { v: gh, kmh: Math.round(gh * 3.6), g: 3, level: 'hard', what: 'belly', side: 'bottom' }, p.pos); return; } }
     // rotation & lift-off
     const vr = 24 / Math.sqrt(C.lift) * (s.flaps > 0 ? 0.85 : 1);
-    const wantRotate = pitchIn > 0.15 || (s.sas && along > vr * 1.08);
+    const wantRotate = pitchIn > 0.15; // manual rotation only: the pilot pulls the stick back
     p.pitch += ((wantRotate ? 0.16 : 0) - p.pitch) * Math.min(1, dt * 2.5);
     if (along > vr && wantRotate && s.gear) {
       p.onGround = false; p.wasAir = true; p.vel.y = 2.5; toast(p, ' TAKEOFF! Speed ' + Math.round(along * 3.6) + ' km/h', 1.8);
@@ -1318,16 +1333,14 @@ function stepPlayer(p, dt) {
     const auth = clamp(spd / 22, 0.15, 1);
     const maxPitch = 0.55, maxRoll = 1.15;
     let tgtPitch, tgtRoll;
-    if (s.sas) {
-      tgtPitch = pitchIn * maxPitch * 0.8;
-      tgtRoll = rollIn * maxRoll * 0.8;
+    if (false) {
     } else {
       // raw: stick moves angular rates; attitude stays where you leave it
       p.pitch += pitchIn * 0.7 * auth * dt;
       p.roll += rollIn * 1.6 * auth * dt;
       tgtPitch = p.pitch; tgtRoll = p.roll;
     }
-    const resp = s.sas ? 2.6 : 1;
+    const resp = 1;
     p.pitch += (tgtPitch - p.pitch) * Math.min(1, dt * 2.6 * resp);
     p.roll += (tgtRoll - p.roll) * Math.min(1, dt * 3.0 * resp);
     p.pitch = clamp(p.pitch, -1.2, 1.2); p.roll = wrapPi(p.roll);
@@ -1350,13 +1363,11 @@ function stepPlayer(p, dt) {
     const liftDir = new THREE.Vector3(-Math.sin(p.roll) * Math.cos(p.yaw) * 0 + 0, 1, 0);
     // lift acts along craft up vector
     const up = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(p.pitch, p.yaw, p.roll, 'YXZ'));
-    const liftMag = G * clamp(liftRatio, 0, 3.2) * Math.cos(clamp(p.roll, -1.4, 1.4));
+    const liftMag = G * clamp(liftRatio, 0, 1.15) * Math.cos(clamp(p.roll, -1.4, 1.4)); // lift balances weight; climb and descent follow the nose (manual pitch)
     p.vel.y -= G * dt;
     if (!p.stall || spd > stallSpd * 0.6) p.vel.addScaledVector(up, liftMag * dt);
     else { p.vel.y -= 0; p.pitch += (-0.35 - p.pitch) * Math.min(1, dt * 1.2); }
-    if (p.stall && s.sas) { p.pitch += (-0.12 - p.pitch) * Math.min(1, dt * 0.8); }
     // SAS vertical damping keeps it comfy for kids
-    if (s.sas && Math.abs(pitchIn) < 0.1) p.vel.y += (0 - p.vel.y) * Math.min(1, dt * 0.9);
 
     // ---- drag
     const dmgDrag = 1 + (1 - p.parts.wingL) * 0.5 + (1 - p.parts.wingR) * 0.5 + (1 - p.parts.nose) * 0.3;
@@ -1368,7 +1379,7 @@ function stepPlayer(p, dt) {
     if (spd > 2) {
       const nose = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(p.pitch, p.yaw, 0, 'YXZ'));
       const dir = 1; // aircraft always fly nose-first, never backwards
-      const align = Math.min(1, dt * (s.sas ? 1.6 : 1.0) * clamp(spd / 20, 0.2, 1.5));
+      const align = Math.min(1, dt * 3.0 * clamp(spd / 20, 0.2, 1.5));
       const tv = nose.multiplyScalar(spd * dir);
       p.vel.lerp(tv, align);
     }
@@ -1964,7 +1975,7 @@ const UIS = [];
 const OVERHEAD = [
   ['batt', 'BATT'], ['avionics', 'AVIONICS'], ['eng1', 'ENG 1'], ['eng2', 'ENG 2'], ['parkBrk', 'PARK BRK', 'warn'],
   ['gear', 'GEAR'], ['flaps', 'FLAPS'], ['airbrake', 'AIRBRAKE', 'warn'], ['rev', 'REV', 'red'], ['ab', 'AB', 'warn'],
-  ['sas', 'SAS'], ['navLt', 'NAV LT'], ['landLt', 'LAND LT'], ['door', 'DOOR', 'warn'], ['seatbelt', 'SEATBELT'],
+  ['navLt', 'NAV LT'], ['landLt', 'LAND LT'], ['door', 'DOOR', 'warn'], ['seatbelt', 'SEATBELT'],
   ['fireext', 'FIRE EXT', 'red'], ['masterArm', 'MASTER ARM', 'red'], ['repair', 'REPAIR'],
 ];
 function buildPaneUI(i) {
@@ -2286,7 +2297,7 @@ function keyAction(code) {
   for (const [pi, m] of maps) for (const k in m) if (m[k].includes(code)) res.push([pi, k]);
   return res;
 }
-const TOGGLE_KEYS = { KeyB: 'parkBrk', KeyG: 'gear', KeyF: 'flaps', KeyX: 'airbrake', KeyL: 'landLt', KeyO: 'door', KeyT: 'sas' };
+const TOGGLE_KEYS = { KeyB: 'parkBrk', KeyG: 'gear', KeyF: 'flaps', KeyX: 'airbrake', KeyL: 'landLt', KeyO: 'door' };
 window.addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -2746,7 +2757,7 @@ $('startGrid').addEventListener('click', (e) => { const c = e.target.closest('.c
 $('craftGrid').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c) return; S.craft = +c.dataset.c; saveS(); renderMenu(); if (NET.code && !NET.isHost) netSend({ t: 'hello', craft: S.craft }); if (NET.isHost) { const r = NET.ros.find((x) => x.id === NET.id); if (r) r.craft = S.craft; sendLobby(); } });
 $('b1p').onclick = () => { audioInit(); startGame({ split: false, mode: S.mode }); };
 $('b2p').onclick = () => { audioInit(); startGame({ split: true, mode: S.mode }); };
-$('bTut').onclick = () => { audioInit(); startGame({ split: false, mode: 'all', tutorial: true }); };
+$('bTut').onclick = () => { audioInit(); startGame({ split: false, mode: 'pax', school: true }); };
 $('bMake').onclick = () => makeRoom();
 $('bJoin').onclick = () => { $('joinErr').textContent = ''; $('codeIn').value = ''; show('joinOv'); setTimeout(() => $('codeIn').focus(), 50); };
 $('joinX').onclick = () => hide('joinOv');
@@ -2821,13 +2832,76 @@ function applyThumbs() {
 }
 
 
+// ===================== FLIGHT SCHOOL: 12-STEP INTERACTIVE INSTRUCTOR MODE =====================
+const SCHOOL = { active: false, step: 0, done: false, flags: {}, t: 0 };
+const SCHOOL_STEPS = [
+  { title: 'COCKPIT POWER', text: 'Turn BATT ON, then AVIONICS ON to power the cockpit and flight displays.', hi: (p) => !p.sys.batt ? ['batt'] : ['avionics'], prog: (p) => 'BATT: ' + (p.sys.batt ? 'ON' : 'OFF') + '  AVIONICS: ' + (p.sys.avionics ? 'ON' : 'OFF'), ok: (p) => p.sys.batt && p.sys.avionics },
+  { title: 'ENGINE START', text: 'Turn ENG 1 ON and ENG 2 ON, then wait for the engines to spool up (N1 above 15%).', hi: (p) => !p.sys.eng1 ? ['eng1'] : ['eng2'], prog: (p) => 'ENG 1: ' + (p.sys.eng1 ? 'ON' : 'OFF') + '  ENG 2: ' + (p.sys.eng2 ? 'ON' : 'OFF') + '  N1: ' + Math.round((p.n1 + p.n1b) / 2 * 100) + '% / 15%', ok: (p) => p.sys.eng1 && p.sys.eng2 && (p.n1 + p.n1b) / 2 > 0.15 },
+  { title: 'TAKEOFF FLAPS', text: 'Press FLAPS to set FLAPS 1. Flaps add lift so you can take off at a lower speed. Watch them droop on the EXT CAM.', hi: () => ['flaps'], prog: (p) => 'FLAPS: ' + p.sys.flaps + ' / 1', ok: (p) => p.sys.flaps >= 1, cam: 'wing' },
+  { title: 'RUDDER CHECK', text: 'Press YAW L or YAW R (or Q / E) to turn the tail rudder. Check the rudder movement on EXT CAM: TAIL.', hi: () => ['yawL', 'yawR'], prog: () => 'RUDDER: ' + (SCHOOL.flags.yaw ? 'CHECKED' : 'WAITING'), ok: (p) => !!SCHOOL.flags.yaw, cam: 'tail' },
+  { title: 'RELEASE BRAKE', text: 'Turn PARK BRK OFF so the wheels can roll.', hi: () => ['parkBrk'], prog: (p) => 'PARK BRK: ' + (p.sys.parkBrk ? 'SET' : 'OFF'), ok: (p) => !p.sys.parkBrk },
+  { title: 'TAKEOFF ROLL', text: 'Push the THROTTLE lever up to 80% or more to accelerate down RWY 01.', hi: () => ['thr'], prog: (p) => 'THROTTLE: ' + Math.round(p.throttle * 100) + '% / 80%', ok: (p) => p.throttle >= 0.8 && p.vel.length() > 8 },
+  { title: 'ROTATE AND LIFTOFF', text: 'At takeoff speed, pull the FLIGHT STICK BACK (pitch up) to lift the nose, lift off and climb past 30 m.', hi: () => ['stick'], prog: (p) => 'ALT: ' + Math.round(p.pos.y) + 'm / 30m', ok: (p) => !p.onGround && p.pos.y > 30 },
+  { title: 'CLEAN UP GEAR AND FLAPS', text: 'In flight, retract the landing gear (GEAR UP) and set FLAPS 0 to reduce drag.', hi: (p) => p.sys.gear ? ['gear'] : ['flaps'], prog: (p) => 'GEAR: ' + (p.sys.gear ? 'DN' : 'UP') + '  FLAPS: ' + p.sys.flaps, ok: (p) => !p.sys.gear && p.sys.flaps === 0 && !p.onGround },
+  { title: 'BANKED TURN', text: 'Roll the FLIGHT STICK LEFT or RIGHT until the bank is 15 degrees or more. The wings bank and the plane turns. Then roll back to level.', hi: () => ['stick'], prog: (p) => 'BANK: ' + Math.round(Math.abs(p.roll) * 180 / Math.PI) + ' deg / 15 deg' + (SCHOOL.flags.banked ? '  NOW LEVEL: ' + Math.round(Math.abs(p.roll) * 180 / Math.PI) + ' deg' : ''), ok: (p) => { if (Math.abs(p.roll) >= 15 * Math.PI / 180) SCHOOL.flags.banked = true; return SCHOOL.flags.banked && Math.abs(p.roll) < 8 * Math.PI / 180; } },
+  { title: 'LANDING CONFIG', text: 'Reduce THROTTLE to 40% or less, lower GEAR DN, and set FLAPS 2 for the landing approach.', hi: (p) => p.throttle > 0.4 ? ['thr'] : p.sys.gear ? (p.sys.flaps < 2 ? ['flaps'] : []) : ['gear'], prog: (p) => 'THROTTLE: ' + Math.round(p.throttle * 100) + '%  GEAR: ' + (p.sys.gear ? 'DN' : 'UP') + '  FLAPS: ' + p.sys.flaps + ' / 2', ok: (p) => p.throttle <= 0.4 && p.sys.gear && p.sys.flaps >= 2 },
+  { title: 'TOUCHDOWN AND BRAKE', text: 'Land gently on the runway, then deploy AIRBRAKE and REV (reverse thrust) to brake to a full stop. Reverse thrust never pushes you backwards.', hi: (p) => !SCHOOL.flags.landed ? [] : !p.sys.airbrake ? ['airbrake'] : ['rev'], prog: (p) => 'TOUCHDOWN: ' + (SCHOOL.flags.landed ? 'YES' : 'NO') + '  AIRBRAKE: ' + (p.sys.airbrake ? 'ON' : 'OFF') + '  REV: ' + (p.sys.rev ? 'ON' : 'OFF') + '  IAS: ' + Math.round(p.vel.length() * 3.6) + ' km/h', ok: (p) => { if (!p.onGround) SCHOOL.flags.airborne = true; if (SCHOOL.flags.airborne && p.onGround && p.alive) SCHOOL.flags.landed = true; return SCHOOL.flags.landed && p.onGround && p.sys.airbrake && p.sys.rev && p.vel.length() * 3.6 < 5; }, cam: 'gear' },
+  { title: 'GATE SHUTDOWN', text: 'Set PARK BRK ON, pull THROTTLE to 0%, and open the DOOR.', hi: (p) => !p.sys.parkBrk ? ['parkBrk'] : p.throttle > 0.01 ? ['thr'] : ['door'], prog: (p) => 'PARK BRK: ' + (p.sys.parkBrk ? 'SET' : 'OFF') + '  THROTTLE: ' + Math.round(p.throttle * 100) + '%  DOOR: ' + (p.sys.door ? 'OPEN' : 'SHUT'), ok: (p) => p.sys.parkBrk && p.throttle <= 0.01 && p.sys.door },
+];
+function schoolChime() { try { audioInit(); const c = AU.ctx; if (!c) return; [660, 880, 1320].forEach((f, k) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, c.currentTime + k * 0.09); g.gain.exponentialRampToValueAtTime(0.25, c.currentTime + k * 0.09 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + k * 0.09 + 0.35); o.connect(g); g.connect(c.destination); o.start(c.currentTime + k * 0.09); o.stop(c.currentTime + k * 0.09 + 0.4); }); } catch (e) {} }
+function schoolStart() {
+  SCHOOL.active = true; SCHOOL.step = 0; SCHOOL.done = false; SCHOOL.flags = {};
+  G_.extCam = 'tail';
+  $('schoolBar').style.display = 'block'; $('schoolGrad').style.display = 'none';
+  schoolRender();
+}
+function schoolStop() { SCHOOL.active = false; $('schoolBar').style.display = 'none'; $('schoolGrad').style.display = 'none'; schoolClearHi(); }
+function schoolClearHi() { document.querySelectorAll('.school-hi').forEach((e) => e.classList.remove('school-hi')); }
+function schoolRender() {
+  const st = SCHOOL_STEPS[SCHOOL.step]; if (!st) return;
+  $('schoolTitle').textContent = 'FLIGHT SCHOOL - STEP ' + (SCHOOL.step + 1) + ' / 12: ' + st.title;
+  $('schoolText').textContent = st.text;
+}
+function schoolAdvance() {
+  schoolChime();
+  SCHOOL.step++;
+  SCHOOL.flags.yaw = false;
+  if (SCHOOL.step >= SCHOOL_STEPS.length) { SCHOOL.done = true; $('schoolBar').style.display = 'none'; $('schoolGrad').style.display = 'flex'; schoolClearHi(); return; }
+  const st = SCHOOL_STEPS[SCHOOL.step];
+  if (st.cam) G_.extCam = st.cam;
+  schoolRender();
+}
+function schoolTick(dt) {
+  if (!SCHOOL.active || SCHOOL.done) return;
+  const p = G_.players[0]; if (!p) return;
+  if (p.input && (p.input.yawL || p.input.yawR)) SCHOOL.flags.yaw = true;
+  if (!p.alive) { /* wait for repair */ }
+  const st = SCHOOL_STEPS[SCHOOL.step];
+  $('schoolProg').textContent = st.prog(p);
+  if (p.alive && st.ok(p)) { schoolAdvance(); return; }
+  // highlight
+  schoolClearHi();
+  const pane = UIS[0] && UIS[0].pane; if (!pane) return;
+  for (const k of st.hi(p)) {
+    let el = pane.querySelector('[data-sw="' + k + '"]') || pane.querySelector('[data-k="' + k + '"]');
+    if (el) el.classList.add('school-hi');
+  }
+}
+function schoolSkip() { if (SCHOOL.active && !SCHOOL.done) schoolAdvance(); }
+function schoolRestart() { audioInit(); startGame({ split: false, mode: 'pax', school: true }); }
+$('schoolNext').addEventListener('pointerdown', (e) => { e.preventDefault(); schoolSkip(); });
+$('schoolRestart').addEventListener('pointerdown', (e) => { e.preventDefault(); schoolRestart(); });
+$('schoolReplay').addEventListener('pointerdown', (e) => { e.preventDefault(); schoolRestart(); });
+$('schoolFree').addEventListener('pointerdown', (e) => { e.preventDefault(); $('schoolGrad').style.display = 'none'; SCHOOL.active = false; schoolClearHi(); G_.school = false; });
+
+
 // ===================== GAME FLOW, COCKPIT CAMERA (LOCKED FIRST-PERSON), TUTORIAL, MAIN LOOP =====================
 function startGame(opt) {
   opt = opt || {};
   for (const p of G_.players) scene.remove(p.mesh);
   G_.players = []; clearRemotes(); clearEnemies();
   for (const d of G_.debris) scene.remove(d.mesh); G_.debris = [];
-  G_.split = !!opt.split; G_.online = !!opt.online; G_.mode = opt.mode || S.mode; G_.tutorial = !!opt.tutorial;
+  G_.split = !!opt.split; G_.online = !!opt.online; G_.mode = opt.mode || S.mode; G_.tutorial = false; G_.school = !!opt.school;
   G_.delivered = 0; G_.coins = 0; G_.stars = 0; G_.kills = 0; G_.paused = false;
   const n = G_.split ? 2 : 1;
   for (let i = 0; i < n; i++) {
@@ -2848,7 +2922,8 @@ function startGame(opt) {
   G_.running = true;
   hide('menu'); hide('lobby'); hide('pauseOv');
   layoutPanes();
-  if (G_.tutorial) tutStart(); else $('tutBox').style.display = 'none';
+  $('tutBox').style.display = 'none';
+  if (G_.school) { for (const p of G_.players) { p.sys = defaultSys(true); p.n1 = 0; p.n1b = 0; p.sys.parkBrk = true; } schoolStart(); } else schoolStop();
   const md = MODES.find((m) => m.id === G_.mode);
   for (const p of G_.players) {
     const cold = S.start === 'cold';
@@ -2935,7 +3010,7 @@ function frame(now) {
     }
     stepTrain(dt); stepAirliners(dt * rate);
     { const q = G_.players[0]; if (q) updateMapFx(dt, q.pos.x, q.pos.z); }
-    tutStep(dt);
+    tutStep(dt); schoolTick(dt);
     netBroadcastState(dt);
     for (let i = 0; i < G_.players.length; i++) { const p = G_.players[i]; engineSound(i, p.alive && p.sys.batt ? (p.n1 + p.n1b) / 2 : 0, p.vel.length()); }
   } else { for (let i = 0; i < 2; i++) engineSound(i, 0, 0); }

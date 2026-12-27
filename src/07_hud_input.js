@@ -4,7 +4,7 @@ const UIS = [];
 const OVERHEAD = [
   ['batt', 'BATT'], ['avionics', 'AVIONICS'], ['eng1', 'ENG 1'], ['eng2', 'ENG 2'], ['parkBrk', 'PARK BRK', 'warn'],
   ['gear', 'GEAR'], ['flaps', 'FLAPS'], ['airbrake', 'AIRBRAKE', 'warn'], ['rev', 'REV', 'red'], ['ab', 'AB', 'warn'],
-  ['sas', 'SAS'], ['navLt', 'NAV LT'], ['landLt', 'LAND LT'], ['door', 'DOOR', 'warn'], ['seatbelt', 'SEATBELT'],
+  ['navLt', 'NAV LT'], ['landLt', 'LAND LT'], ['door', 'DOOR', 'warn'], ['seatbelt', 'SEATBELT'],
   ['fireext', 'FIRE EXT', 'red'], ['masterArm', 'MASTER ARM', 'red'], ['repair', 'REPAIR'],
 ];
 function buildPaneUI(i) {
@@ -326,7 +326,7 @@ function keyAction(code) {
   for (const [pi, m] of maps) for (const k in m) if (m[k].includes(code)) res.push([pi, k]);
   return res;
 }
-const TOGGLE_KEYS = { KeyB: 'parkBrk', KeyG: 'gear', KeyF: 'flaps', KeyX: 'airbrake', KeyL: 'landLt', KeyO: 'door', KeyT: 'sas' };
+const TOGGLE_KEYS = { KeyB: 'parkBrk', KeyG: 'gear', KeyF: 'flaps', KeyX: 'airbrake', KeyL: 'landLt', KeyO: 'door' };
 window.addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();

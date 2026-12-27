@@ -117,7 +117,7 @@ $('startGrid').addEventListener('click', (e) => { const c = e.target.closest('.c
 $('craftGrid').addEventListener('click', (e) => { const c = e.target.closest('.card'); if (!c) return; S.craft = +c.dataset.c; saveS(); renderMenu(); if (NET.code && !NET.isHost) netSend({ t: 'hello', craft: S.craft }); if (NET.isHost) { const r = NET.ros.find((x) => x.id === NET.id); if (r) r.craft = S.craft; sendLobby(); } });
 $('b1p').onclick = () => { audioInit(); startGame({ split: false, mode: S.mode }); };
 $('b2p').onclick = () => { audioInit(); startGame({ split: true, mode: S.mode }); };
-$('bTut').onclick = () => { audioInit(); startGame({ split: false, mode: 'all', tutorial: true }); };
+$('bTut').onclick = () => { audioInit(); startGame({ split: false, mode: 'pax', school: true }); };
 $('bMake').onclick = () => makeRoom();
 $('bJoin').onclick = () => { $('joinErr').textContent = ''; $('codeIn').value = ''; show('joinOv'); setTimeout(() => $('codeIn').focus(), 50); };
 $('joinX').onclick = () => hide('joinOv');

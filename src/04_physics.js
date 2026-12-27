@@ -4,7 +4,7 @@ function makeInput() { return { pitchUp: false, pitchDn: false, rollL: false, ro
 
 function defaultSys(cold) {
   const on = !cold;
-  return { batt: on, avionics: on, eng1: on, eng2: on, parkBrk: true, gear: true, flaps: 0, airbrake: false, rev: false, ab: false, sas: S.stab, navLt: on, landLt: false, door: false, seatbelt: false, masterArm: false, fire: false };
+  return { batt: on, avionics: on, eng1: on, eng2: on, parkBrk: true, gear: true, flaps: 0, airbrake: false, rev: false, ab: false, sas: false, navLt: on, landLt: false, door: false, seatbelt: false, masterArm: false, fire: false };
 }
 
 function createPlayer(slot, craftIdx, local) {
@@ -173,7 +173,7 @@ function stepPlayer(p, dt) {
     if (!s.gear && gh > 2) { p.bellyScrape = true; p.hull -= dt * 2.5 * p.hullMax / 100 / C.armor; p.scrapeT -= dt; if (p.scrapeT <= 0) { p.scrapeT = 0.12; burst(p.pos.clone().add(new THREE.Vector3(0, 0.3, 0)), 0xffc040, 4, 10, 0.5); SND.scrape(); } p.vel.x *= Math.exp(-1.5 * dt); p.vel.z *= Math.exp(-1.5 * dt); if (p.hull <= 0) { p.hull = 0; destroyCraft(p, { v: gh, kmh: Math.round(gh * 3.6), g: 3, level: 'hard', what: 'belly', side: 'bottom' }, p.pos); return; } }
     // rotation & lift-off
     const vr = 24 / Math.sqrt(C.lift) * (s.flaps > 0 ? 0.85 : 1);
-    const wantRotate = pitchIn > 0.15 || (s.sas && along > vr * 1.08);
+    const wantRotate = pitchIn > 0.15; // manual rotation only: the pilot pulls the stick back
     p.pitch += ((wantRotate ? 0.16 : 0) - p.pitch) * Math.min(1, dt * 2.5);
     if (along > vr && wantRotate && s.gear) {
       p.onGround = false; p.wasAir = true; p.vel.y = 2.5; toast(p, ' TAKEOFF! Speed ' + Math.round(along * 3.6) + ' km/h', 1.8);
@@ -186,16 +186,14 @@ function stepPlayer(p, dt) {
     const auth = clamp(spd / 22, 0.15, 1);
     const maxPitch = 0.55, maxRoll = 1.15;
     let tgtPitch, tgtRoll;
-    if (s.sas) {
-      tgtPitch = pitchIn * maxPitch * 0.8;
-      tgtRoll = rollIn * maxRoll * 0.8;
+    if (false) {
     } else {
       // raw: stick moves angular rates; attitude stays where you leave it
       p.pitch += pitchIn * 0.7 * auth * dt;
       p.roll += rollIn * 1.6 * auth * dt;
       tgtPitch = p.pitch; tgtRoll = p.roll;
     }
-    const resp = s.sas ? 2.6 : 1;
+    const resp = 1;
     p.pitch += (tgtPitch - p.pitch) * Math.min(1, dt * 2.6 * resp);
     p.roll += (tgtRoll - p.roll) * Math.min(1, dt * 3.0 * resp);
     p.pitch = clamp(p.pitch, -1.2, 1.2); p.roll = wrapPi(p.roll);
@@ -218,13 +216,11 @@ function stepPlayer(p, dt) {
     const liftDir = new THREE.Vector3(-Math.sin(p.roll) * Math.cos(p.yaw) * 0 + 0, 1, 0);
     // lift acts along craft up vector
     const up = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(p.pitch, p.yaw, p.roll, 'YXZ'));
-    const liftMag = G * clamp(liftRatio, 0, 3.2) * Math.cos(clamp(p.roll, -1.4, 1.4));
+    const liftMag = G * clamp(liftRatio, 0, 1.15) * Math.cos(clamp(p.roll, -1.4, 1.4)); // lift balances weight; climb and descent follow the nose (manual pitch)
     p.vel.y -= G * dt;
     if (!p.stall || spd > stallSpd * 0.6) p.vel.addScaledVector(up, liftMag * dt);
     else { p.vel.y -= 0; p.pitch += (-0.35 - p.pitch) * Math.min(1, dt * 1.2); }
-    if (p.stall && s.sas) { p.pitch += (-0.12 - p.pitch) * Math.min(1, dt * 0.8); }
     // SAS vertical damping keeps it comfy for kids
-    if (s.sas && Math.abs(pitchIn) < 0.1) p.vel.y += (0 - p.vel.y) * Math.min(1, dt * 0.9);
 
     // ---- drag
     const dmgDrag = 1 + (1 - p.parts.wingL) * 0.5 + (1 - p.parts.wingR) * 0.5 + (1 - p.parts.nose) * 0.3;
@@ -236,7 +232,7 @@ function stepPlayer(p, dt) {
     if (spd > 2) {
       const nose = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(p.pitch, p.yaw, 0, 'YXZ'));
       const dir = 1; // aircraft always fly nose-first, never backwards
-      const align = Math.min(1, dt * (s.sas ? 1.6 : 1.0) * clamp(spd / 20, 0.2, 1.5));
+      const align = Math.min(1, dt * 3.0 * clamp(spd / 20, 0.2, 1.5));
       const tv = nose.multiplyScalar(spd * dir);
       p.vel.lerp(tv, align);
     }

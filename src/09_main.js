@@ -5,7 +5,7 @@ function startGame(opt) {
   for (const p of G_.players) scene.remove(p.mesh);
   G_.players = []; clearRemotes(); clearEnemies();
   for (const d of G_.debris) scene.remove(d.mesh); G_.debris = [];
-  G_.split = !!opt.split; G_.online = !!opt.online; G_.mode = opt.mode || S.mode; G_.tutorial = !!opt.tutorial;
+  G_.split = !!opt.split; G_.online = !!opt.online; G_.mode = opt.mode || S.mode; G_.tutorial = false; G_.school = !!opt.school;
   G_.delivered = 0; G_.coins = 0; G_.stars = 0; G_.kills = 0; G_.paused = false;
   const n = G_.split ? 2 : 1;
   for (let i = 0; i < n; i++) {
@@ -26,7 +26,8 @@ function startGame(opt) {
   G_.running = true;
   hide('menu'); hide('lobby'); hide('pauseOv');
   layoutPanes();
-  if (G_.tutorial) tutStart(); else $('tutBox').style.display = 'none';
+  $('tutBox').style.display = 'none';
+  if (G_.school) { for (const p of G_.players) { p.sys = defaultSys(true); p.n1 = 0; p.n1b = 0; p.sys.parkBrk = true; } schoolStart(); } else schoolStop();
   const md = MODES.find((m) => m.id === G_.mode);
   for (const p of G_.players) {
     const cold = S.start === 'cold';
@@ -113,7 +114,7 @@ function frame(now) {
     }
     stepTrain(dt); stepAirliners(dt * rate);
     { const q = G_.players[0]; if (q) updateMapFx(dt, q.pos.x, q.pos.z); }
-    tutStep(dt);
+    tutStep(dt); schoolTick(dt);
     netBroadcastState(dt);
     for (let i = 0; i < G_.players.length; i++) { const p = G_.players[i]; engineSound(i, p.alive && p.sys.batt ? (p.n1 + p.n1b) / 2 : 0, p.vel.length()); }
   } else { for (let i = 0; i < 2; i++) engineSound(i, 0, 0); }
