@@ -1,0 +1,16 @@
+{
+ "name": "Real Crash Craft 3D — โลกกำแพงล้อม ยานฟิสิกส์จริง",
+ "short_name": "Real Crash Craft",
+ "description": "โลกกำแพงล้อม ยานฟิสิกส์จริง — ส่งผู้โดยสารและสู้รบ ชนตามหลักฟิสิกส์จริง · Walled-world real-physics craft",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "display_override": ["fullscreen", "standalone"],
+ "orientation": "any",
+ "background_color": "#0a1a2c",
+ "theme_color": "#0b3a5c",
+ "icons": [
+  { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+  { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+ ]
+}
