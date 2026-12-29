@@ -36,6 +36,16 @@ function setCraftModel(p, craftIdx) {
   const navL = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 5), new THREE.MeshBasicMaterial({ color: 0xff2020 })); navL.position.set(-p.radius * 0.9, 2.2, 1); m.add(navL);
   const navR = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 5), new THREE.MeshBasicMaterial({ color: 0x20ff40 })); navR.position.set(p.radius * 0.9, 2.2, 1); m.add(navR);
   m.userData.nav = [navL, navR];
+  if (m.userData.hardSurface && m.userData.ctrl && m.userData.ctrl.navAnchors) {
+    // Navigation lights follow the wing tips, including when a wing is damaged.
+    [navL, navR].forEach((nav, i) => {
+      const anchor = m.userData.ctrl.navAnchors[i];
+      if (!anchor) return;
+      m.remove(nav); m.userData.parts[anchor.parent].add(nav);
+      nav.position.set(anchor.pos[0], anchor.pos[1], anchor.pos[2]);
+      nav.scale.setScalar(.45);
+    });
+  }
 }
 function spawnPos(slot) {
   const xs = [-18, 18, -54, 54];

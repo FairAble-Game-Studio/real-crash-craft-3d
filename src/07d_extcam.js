@@ -20,8 +20,8 @@ function placeExtCam(p, mode) {
   const d = p.model.userData.dims || { L: 12, R: 2, span: 7, fy: 3 };
   const L = d.L, span = d.span, fy = d.fy;
   let pos, look;
-  if (mode === 'tail') { pos = new THREE.Vector3(0, fy + d.R * 3.2 + 3 + L * 0.25, L / 2 + L * 0.75 + 10); look = new THREE.Vector3(0, fy - 1, -L * 0.1); }
-  else if (mode === 'wing') { pos = new THREE.Vector3(d.R + span * 0.55, fy + d.R * 2.2 + 4, -L * 0.55 - 6); look = new THREE.Vector3(d.R + span * 0.45, fy - d.R * 0.5, L * 0.25 + span * 0.2); }
+  if (mode === 'tail') { pos = new THREE.Vector3(d.span * 0.22, fy + d.R * 2.2 + 3 + L * 0.30, L * 0.5 + Math.max(L * 0.72, d.span * 0.65) + 5); look = new THREE.Vector3(0, fy, L * 0.02); }
+  else if (mode === 'wing') { pos = new THREE.Vector3(d.R + span * 0.85, fy + d.R * 1.8 + 3, -L * 0.32 - 4); look = new THREE.Vector3(d.R * 0.6 + span * 0.42, fy - d.R * 0.3, L * 0.08 + span * 0.12); }
   else { pos = new THREE.Vector3(d.R + 3, 1.2, -L * 0.45 - 4); look = new THREE.Vector3(0, 0.6, 0); }
   p.mesh.updateMatrixWorld(true);
   pos.applyMatrix4(p.mesh.matrixWorld); look.applyMatrix4(p.mesh.matrixWorld);

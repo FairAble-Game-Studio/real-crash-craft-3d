@@ -274,4 +274,5 @@ function updateControlSurfaces(p, dt) {
   }
   if (p.onGround) a.wheel += p.vel.length() * dt / 0.45;
   for (const w of cs.wheels) w.rotation.x = a.wheel;
+  if (cs.hs) hsAnimateControls(p, dt);
 }

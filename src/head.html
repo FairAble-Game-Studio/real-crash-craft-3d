@@ -28,7 +28,8 @@ input{font-family:inherit}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
 .grid.two{grid-template-columns:repeat(2,1fr)}
 .card{background:#143a5c;border:2.5px solid transparent;border-radius:12px;padding:5px 3px 5px;font-size:11.5px;font-weight:800;line-height:1.2;text-align:center;touch-action:pan-y;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
-.card img.thumb{width:100%;max-width:120px;height:52px;object-fit:contain;display:block}
+.card img.thumb{width:100%;max-width:180px;height:84px;object-fit:contain;display:block}
+@media(max-width:600px){.card img.thumb{height:68px}}
 .tabs{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 5px}.tab{background:#143a5c;border:2px solid transparent;border-radius:9px;padding:4px 7px;font-size:10.5px;font-weight:800;color:#fff;cursor:pointer;touch-action:manipulation}.tab.on{border-color:#ffd23f;background:#1d5580}
 .grid.maps{grid-template-columns:repeat(5,1fr)}.grid.maps .card{min-height:40px;font-size:10px}
 .extcam{position:absolute;right:8px;z-index:6;pointer-events:none;border:3px solid #6b7480;border-radius:6px;background:rgba(0,0,0,0.25);display:none}.extcam button{position:absolute;right:4px;bottom:4px;pointer-events:auto;background:#1f4a5a;color:#fff;border:1.5px solid #4fd8ff;border-radius:6px;font:bold 10px sans-serif;padding:3px 6px;touch-action:manipulation}

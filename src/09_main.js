@@ -170,6 +170,7 @@ if (location.protocol !== 'file:') { $('mf').href = 'manifest.json'; if ('servic
 { const rm = new URLSearchParams(location.search).get('room'); if (rm) { $('codeIn').value = rm.toUpperCase().slice(0, 4); show('joinOv'); } }
 
 window.__RC = {
+  hardSurface: { build: buildCraft, get: hsGetCraft, cache: HS_CACHE, showcase: hsShowcase, airliners: AIRLINERS, update: updateControlSurfaces },
   G: G_, S, NET, CRAFTS, MODES, PADS, HALF, CEIL_Y, startGame, toMenu, respawnPlayer, stepPlayer, toggleSwitch,
   get players() { return G_.players; }, scene, renderer, cams, fireCannon, fireMissile, newMission, boardPassengers, COCKPITS,
   state() { return G_.players.map((p) => ({ x: p.pos.x, y: p.pos.y, z: p.pos.z, speed: p.vel.length(), hs: Math.hypot(p.vel.x, p.vel.z), vy: p.vel.y, hull: p.hull, hullMax: p.hullMax, alive: p.alive, onGround: p.onGround, yaw: p.yaw, pitch: p.pitch, roll: p.roll, mission: p.mission, pax: p.pax, parts: p.parts, lastImpact: p.lastImpact, delivered: p.delivered, throttle: p.throttle, n1: (p.n1 + p.n1b) / 2, sys: Object.assign({}, p.sys), fuel: p.fuel, stall: p.stall, hint: p.hint, door: p.sys.door })); },

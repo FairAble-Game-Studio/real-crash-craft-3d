@@ -101,10 +101,11 @@ function realPlayerCount() { return Math.max(1, G_.players.length) + Object.keys
 function airlinerTarget() { return Math.max(0, 10 - realPlayerCount()); }
 function makeAirliner(i) {
   const C = CRAFTS[i % 2 ? 7 : 6];
-  const model = buildCraft(CRAFTS.indexOf(C), [0x1f4fa3, 0xb08d2a, 0xc62828, 0x2e7d32, 0x6a1b9a][i % 5]);
+  const tint = [0x1f4fa3, 0xb08d2a, 0xc62828, 0x2e7d32, 0x6a1b9a][i % 5];
+  const model = hsGetCraft(CRAFTS.indexOf(C), tint, true);
   const mesh = new THREE.Group(); mesh.add(model); scene.add(mesh);
   const from = AIRPORTS[i % AIRPORTS.length], to = AIRPORTS[(i * 3 + 1) % AIRPORTS.length];
-  const a = { mesh, model, C, from, to, pos: new THREE.Vector3(), yaw: 0, alt: 600 + (i % 5) * 250, spd: 220, t: Math.random() };
+  const a = { mesh, model, C, tint, from, to, pos: new THREE.Vector3(), yaw: 0, alt: 600 + (i % 5) * 250, spd: 220, t: Math.random() };
   AIRLINERS.push(a);
   placeAirliner(a, Math.random());
   return a;
@@ -128,6 +129,7 @@ function stepAirliners(dt) {
     a.pos.y = Math.max(3, Math.min(a.alt, edge * 0.08));
     a.mesh.position.copy(a.pos);
     a.mesh.rotation.set(0, a.yaw, 0);
+    hsSetAirlinerLOD(a);
     // collision with players
     for (const p of G_.players) {
       if (!p.alive) continue;
